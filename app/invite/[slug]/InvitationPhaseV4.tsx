@@ -545,32 +545,32 @@ export default function InvitationPhaseV4({
                 <ConciergeCard
                   num="01"
                   category="Stay"
-                  title="Where to sleep"
+                  title="Where to stay"
                   body="We’ve got a discount code for QT, plus a list of other hotels close by."
-                  ctaLabel="Where to stay"
+                  ctaLabel="Get the code"
                   href={settings.stay_page_enabled ? `/invite/${household.slug}/stay` : settings.accommodation_url}
                   newTab={!settings.stay_page_enabled}
                 />
               )}
-              {settings.photos_upload_url && (
-                <ConciergeCard
-                  num="02"
-                  category="Photos"
-                  title="Share the night"
-                  body={`Snap away and tag us. Everything lands in one place with ${settings.hashtag}.`}
-                  ctaLabel="Upload yours"
-                  href={settings.photos_upload_url}
-                />
-              )}
               {settings.registry_enabled && (
                 <ConciergeCard
-                  num="03"
+                  num="02"
                   category="Gifts"
                   title="The registry"
                   body="Your presence is the gift. If you'd like to give more, we've made a small list."
                   ctaLabel="View registry"
                   href={`/invite/${household.slug}/registry`}
                   newTab={false}
+                />
+              )}
+              {settings.photos_upload_url && (
+                <ConciergeCard
+                  num="03"
+                  category="Photos"
+                  title="Share the night"
+                  body={`Snap away and tag us. Everything lands in one place with ${settings.hashtag}.`}
+                  ctaLabel="Upload yours"
+                  href={settings.photos_upload_url}
                 />
               )}
           </div>
