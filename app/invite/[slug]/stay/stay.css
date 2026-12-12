@@ -326,20 +326,191 @@
   font-weight: 500;
   letter-spacing: 0.06em;
 }
+/* Link on Bone: Deep Green, underlined; Ink focus ring (BRAND §2). */
+.mr-v4 .stay-steps__text a {
+  color: var(--green-deep);
+  text-decoration: underline;
+  text-decoration-color: rgba(15, 67, 49, 0.4);
+  text-underline-offset: 3px;
+}
+.mr-v4 .stay-steps__text a:hover {
+  text-decoration-color: var(--green-deep);
+}
+.mr-v4 .stay-steps__text a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 .mr-v4 .stay-steps__note {
   display: block;
   font-weight: 300;
   font-size: 14px;
   color: rgba(11, 33, 24, 0.7);
 }
-.mr-v4 .stay-ticket__note {
-  margin: 0;
+/* ── "Show me how" pop-up (HowToBookDialog) ───────────────────────────────────
+   Trigger is a <button> styled as Link on Bone. The pop-up is a Bone (paper)
+   surface: a bottom sheet on phones, a centred card from 640px. */
+.mr-v4 .stay-howto__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  margin: -4px 0 0 40px; /* lines up with the step text (26px badge + 14px gap) */
+  padding: 4px 0;
+  border: 0;
+  background: none;
   font-family: var(--stay-body);
-  font-weight: 300;
-  font-size: 14px;
+  font-weight: 400;
+  font-size: 15px;
   line-height: 1.5;
-  text-align: center;
-  color: rgba(11, 33, 24, 0.7);
+  color: var(--green-deep);
+  text-decoration: underline;
+  text-decoration-color: rgba(15, 67, 49, 0.4);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.mr-v4 .stay-howto__trigger:hover {
+  text-decoration-color: var(--green-deep);
+}
+.mr-v4 .stay-howto__trigger:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.mr-v4 .stay-howto__trigger svg {
+  flex-shrink: 0;
+}
+
+.mr-v4 .stay-howto {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--bone);
+  color: var(--ink);
+  overflow: hidden;
+}
+.mr-v4 .stay-howto[open] {
+  display: flex;
+  flex-direction: column;
+  animation: stay-howto-sheet 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mr-v4 .stay-howto::backdrop {
+  background: rgba(11, 33, 24, 0.6);
+}
+@media (min-width: 640px) {
+  .mr-v4 .stay-howto {
+    width: min(560px, calc(100% - 48px));
+    max-height: min(860px, calc(100dvh - 64px));
+    margin: auto;
+    border-radius: 16px;
+    box-shadow: 0 30px 60px -20px rgba(11, 33, 24, 0.5);
+  }
+  .mr-v4 .stay-howto[open] {
+    animation-name: stay-howto-card;
+  }
+}
+@keyframes stay-howto-sheet {
+  from { transform: translateY(40px); opacity: 0; }
+}
+@keyframes stay-howto-card {
+  from { transform: translateY(12px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mr-v4 .stay-howto[open] {
+    animation: none;
+  }
+}
+/* Keep the page behind from scrolling while the pop-up is open. */
+html:has(.stay-howto[open]) {
+  overflow: hidden;
+}
+
+.mr-v4 .stay-howto__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 20px 16px;
+  border-bottom: 1px solid rgba(11, 33, 24, 0.12);
+}
+.mr-v4 .stay-howto__title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  color: var(--green-deep);
+}
+.mr-v4 .stay-howto__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.mr-v4 .stay-howto__close:hover {
+  background: rgba(11, 33, 24, 0.06);
+}
+.mr-v4 .stay-howto__close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.mr-v4 .stay-howto__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 20px 8px;
+}
+.mr-v4 .stay-howto__list {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.mr-v4 .stay-howto__list li {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mr-v4 .stay-howto__cap {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.mr-v4 .stay-howto__shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(11, 33, 24, 0.12);
+}
+.mr-v4 .stay-howto__foot {
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(11, 33, 24, 0.12);
+}
+@media (min-width: 640px) {
+  .mr-v4 .stay-howto__head {
+    padding: 28px 32px 18px;
+  }
+  .mr-v4 .stay-howto__body {
+    padding: 24px 32px 8px;
+  }
+  .mr-v4 .stay-howto__foot {
+    padding: 18px 32px 28px;
+  }
 }
 
 /* ── Nearby hotels ────────────────────────────────────────────────────────── */

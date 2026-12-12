@@ -136,8 +136,6 @@ export default function SettingsClient({ initial }: { initial: Settings }) {
       stay_page_enabled: settings.stay_page_enabled,
       qt_booking_code: settings.qt_booking_code,
       qt_booking_url: settings.qt_booking_url,
-      hotel_checkin: settings.hotel_checkin,
-      hotel_checkout: settings.hotel_checkout,
       venue_street: settings.venue_street,
       photos_upload_url: settings.photos_upload_url,
       story_heading: settings.story_heading,
@@ -559,26 +557,6 @@ export default function SettingsClient({ initial }: { initial: Settings }) {
                 value={settings.qt_booking_url}
                 onChange={e => update('qt_booking_url', e.target.value)}
                 placeholder="https://..."
-                className={INPUT_CLASS}
-              />
-            </Field>
-
-            <Field label="Hotel check-in" helper="Shown on the stay page, e.g. From 3 PM.">
-              <input
-                type="text"
-                value={settings.hotel_checkin}
-                onChange={e => update('hotel_checkin', e.target.value)}
-                placeholder="From 3 PM"
-                className={INPUT_CLASS}
-              />
-            </Field>
-
-            <Field label="Hotel check-out" helper="Shown on the stay page, e.g. By 11 AM.">
-              <input
-                type="text"
-                value={settings.hotel_checkout}
-                onChange={e => update('hotel_checkout', e.target.value)}
-                placeholder="By 11 AM"
                 className={INPUT_CLASS}
               />
             </Field>

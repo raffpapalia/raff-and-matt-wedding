@@ -6,6 +6,7 @@ import Names from '../v4/components/Names';
 import Perforation from '../v4/components/Perforation';
 import CopyCodeButton from './CopyCodeButton';
 import HotelCard from './HotelCard';
+import HowToBookDialog from './HowToBookDialog';
 import StayMap from './StayMap';
 import { safeHttpUrl } from './stayData';
 import './stay.css';
@@ -83,13 +84,13 @@ export default function StayView({
             <KickerPill label="QT Melbourne" surface="sand" />
             <h2 className="stay-h2">Booking at QT</h2>
             <p className="stay-copy">
-              Book directly with QT using our code. You choose your own room and nights, and pay the hotel when you stay.
+              Book straight through QT’s website with our code and you’ll get around 30% off their usual rate. Choose your own room and nights, and pay when you book or when you arrive.
             </p>
           </div>
 
           <div className="stay-ticket stay-book__ticket">
             <div className="stay-ticket__top">
-              <span className="stay-meta">Our code</span>
+              <span className="stay-meta">Discount code</span>
               <div className="stay-ticket__code-row">
                 <div className="stay-code" id={CODE_ID}>{code}</div>
                 <CopyCodeButton code={code} targetId={CODE_ID} />
@@ -99,52 +100,53 @@ export default function StayView({
             <Perforation notch="var(--sand)" />
 
             <div className="stay-ticket__bottom">
-              <span className="stay-meta">How to use it</span>
-              <ol className="stay-steps">
+              <ol className="stay-steps" aria-label="How to use the code">
                 <li>
                   <span className="stay-num" aria-hidden="true">1</span>
-                  <span className="stay-steps__text">Go to the QT Hotel Melbourne website and pick your dates.</span>
+                  <span className="stay-steps__text">
+                    Go to the{' '}
+                    {bookingUrl ? (
+                      <a href={bookingUrl} target="_blank" rel="noopener">
+                        QT Hotel Melbourne website
+                        <span className="stay-sr"> (opens in a new tab)</span>
+                      </a>
+                    ) : (
+                      'QT Hotel Melbourne website'
+                    )}
+                    {' '}and click Book.
+                  </span>
                 </li>
                 <li>
                   <span className="stay-num" aria-hidden="true">2</span>
-                  <span className="stay-steps__text">Tick “I have a code”.</span>
+                  <span className="stay-steps__text">Pick your dates and tick “I have a code”.</span>
                 </li>
                 <li>
                   <span className="stay-num" aria-hidden="true">3</span>
                   <span className="stay-steps__text">
                     Type <strong>{code}</strong> into the Corporate ID box.
-                    <span className="stay-steps__note">Not the promo code box.</span>
                   </span>
                 </li>
                 <li>
                   <span className="stay-num" aria-hidden="true">4</span>
-                  <span className="stay-steps__text">Choose your room and book.</span>
+                  <span className="stay-steps__text">
+                    Click Check Rooms. The discounted rate will be shown as “Events at QT Melbourne Rate”.
+                  </span>
                 </li>
               </ol>
+              <HowToBookDialog code={code} bookingUrl={bookingUrl} />
               {bookingUrl && (
-                <>
-                  <a className="stay-btn stay-btn--solid" href={bookingUrl} target="_blank" rel="noopener">
-                    Book at QT
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M7 17L17 7M9 7h8v8" />
-                    </svg>
-                    <span className="stay-sr"> (opens in a new tab)</span>
-                  </a>
-                  <p className="stay-ticket__note">Opens QT’s website. If the code doesn’t work, let us know.</p>
-                </>
+                <a className="stay-btn stay-btn--solid" href={bookingUrl} target="_blank" rel="noopener">
+                  Book at QT
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M7 17L17 7M9 7h8v8" />
+                  </svg>
+                  <span className="stay-sr"> (opens in a new tab)</span>
+                </a>
               )}
             </div>
           </div>
 
           <dl className="stay-details stay-book__details">
-            <div>
-              <dt>Check-in</dt>
-              <dd>{settings.hotel_checkin}</dd>
-            </div>
-            <div>
-              <dt>Check-out</dt>
-              <dd>{settings.hotel_checkout}</dd>
-            </div>
             <div>
               <dt>Address</dt>
               <dd>{settings.venue_street}</dd>
