@@ -4,7 +4,7 @@
 // dropped, duplicates removed, order kept, capped so a bad payload can't bloat
 // the row.
 
-export const MAX_PERSONAL_PHOTOS = 12;
+export const MAX_PERSONAL_PHOTOS = 20;
 
 export function parsePersonalPhotoUrls(value: FormDataEntryValue | null): string[] {
   if (typeof value !== 'string' || !value) return [];

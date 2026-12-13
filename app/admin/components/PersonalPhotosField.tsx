@@ -1,7 +1,9 @@
 'use client';
 
+import { useCallback, useRef, useState } from 'react';
 import PhotoUpload, { type AspectOption } from './PhotoUpload';
 import { MAX_PERSONAL_PHOTOS } from '@/lib/householdPhotos';
+import { PHOTO_ALLOWED_TYPES, UploadIcon, usePhotoDrop, validatePhotoFile } from '@/lib/photo/useCropUpload';
 
 // Module-level so the reference is stable (PhotoUpload keys an effect on it).
 const PERSONAL_PHOTO_SHAPES: AspectOption[] = [
@@ -16,7 +18,10 @@ const smallButton =
 // slots, the same pattern as the registry's travel photos. Each slot crops to
 // landscape or portrait (it starts on whichever suits the photo, with zoom), and
 // the invitation shows them as a swipeable carousel at their own shapes.
-// An added slot that's never filled is dropped when the form is saved.
+//
+// "+ Add photo" takes a photo either way: click it to pick one, or drag one onto
+// it (e.g. straight out of Apple Photos). Both make a new slot and go straight
+// to its crop step; cancelling the crop takes the empty slot away again.
 export default function PersonalPhotosField({
   photos,
   onChange,
@@ -24,6 +29,23 @@ export default function PersonalPhotosField({
   photos: string[];
   onChange: (photos: string[]) => void;
 }) {
+  const [pending, setPending] = useState<{ index: number; file: File } | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const clearPending = useCallback(() => setPending(null), []);
+
+  const addFromFile = (file: File) => {
+    const problem = validatePhotoFile(file);
+    if (problem) {
+      setAddError(problem);
+      return;
+    }
+    setAddError(null);
+    setPending({ index: photos.length, file });
+    onChange([...photos, '']);
+  };
+  const { isDragging, dropProps } = usePhotoDrop(addFromFile, setAddError);
+
   const update = (i: number, url: string | null) => onChange(photos.map((p, idx) => (idx === i ? url ?? '' : p)));
   const remove = (i: number) => onChange(photos.filter((_, idx) => idx !== i));
   const move = (i: number, direction: -1 | 1) => {
@@ -51,6 +73,11 @@ export default function PersonalPhotosField({
               aspectOptions={PERSONAL_PHOTO_SHAPES}
               label={`Photo ${i + 1}`}
               uploadPathPrefix="households/personal"
+              pendingFile={pending?.index === i ? pending.file : null}
+              onPendingFileHandled={clearPending}
+              onCropCancel={() => {
+                if (!photo) remove(i);
+              }}
             />
           </div>
           <div className="flex flex-col gap-2 pt-6">
@@ -79,12 +106,39 @@ export default function PersonalPhotosField({
       {photos.length < MAX_PERSONAL_PHOTOS ? (
         <button
           type="button"
-          onClick={() => onChange([...photos, ''])}
-          className="rounded-full border border-admin-sand/40 bg-white px-4 py-2 text-sm text-admin-ink/80 transition hover:border-admin-green/40 hover:text-admin-green"
+          {...dropProps}
+          onClick={() => fileInputRef.current?.click()}
+          className={`flex w-full max-w-md items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-4 py-5 text-sm transition ${
+            isDragging
+              ? 'border-admin-green bg-admin-green/10 text-admin-green'
+              : 'border-admin-ink/25 bg-white text-admin-ink/70 hover:border-admin-green/60 hover:text-admin-green'
+          }`}
         >
-          + Add photo
+          <UploadIcon />
+          <span className="text-left">
+            {isDragging ? (
+              'Drop to add this photo'
+            ) : (
+              <>
+                + Add photo
+                <span className="block text-xs text-admin-ink/45">or drag one here from Photos or Finder</span>
+              </>
+            )}
+          </span>
         </button>
       ) : null}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={PHOTO_ALLOWED_TYPES.join(',')}
+        className="hidden"
+        onChange={event => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) addFromFile(file);
+        }}
+      />
+      {addError ? <p className="text-xs text-admin-persimmon">{addError}</p> : null}
     </div>
   );
 }

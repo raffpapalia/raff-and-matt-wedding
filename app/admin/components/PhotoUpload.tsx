@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Cropper from 'react-easy-crop';
-import { Spinner, UploadIcon, usePhotoCropper } from '@/lib/photo/useCropUpload';
+import { Spinner, UploadIcon, usePhotoCropper, usePhotoDrop, usePreventStrayFileDrop } from '@/lib/photo/useCropUpload';
 
 export interface AspectOption {
   label: string;
@@ -19,10 +19,28 @@ interface PhotoUploadProps {
   // whichever is closest to the chosen image. The saved photo is then shown at its own
   // shape instead of being boxed into `aspectRatio`, which only sizes the empty state.
   aspectOptions?: AspectOption[];
+  // A file to open in the crop step straight away (e.g. one dropped on a list's
+  // "+ Add photo"). Call onPendingFileHandled once it's been picked up.
+  pendingFile?: File | null;
+  onPendingFileHandled?: () => void;
+  // Called when the crop step is cancelled (e.g. so a list can drop the empty
+  // slot it made for a dropped photo).
+  onCropCancel?: () => void;
 }
 
-export default function PhotoUpload({ value, onChange, aspectRatio, label, uploadPathPrefix, aspectOptions }: PhotoUploadProps) {
+export default function PhotoUpload({ value, onChange, aspectRatio, label, uploadPathPrefix, aspectOptions, pendingFile, onPendingFileHandled, onCropCancel }: PhotoUploadProps) {
   const cropper = usePhotoCropper();
+  // Click to pick a file, or drag a photo (from Photos, Finder, …) onto the box.
+  const { isDragging, dropProps } = usePhotoDrop(cropper.loadFile, cropper.setError);
+  usePreventStrayFileDrop();
+
+  const { loadFile } = cropper;
+  useEffect(() => {
+    if (!pendingFile) return;
+    loadFile(pendingFile);
+    onPendingFileHandled?.();
+  }, [pendingFile, loadFile, onPendingFileHandled]);
+
   const { imageSrc, crop, setCrop, zoom, setZoom, croppedAreaPixels, onCropComplete, uploading, error } = cropper;
   const [optionIndex, setOptionIndex] = useState(0);
   const cropAspect = aspectOptions ? aspectOptions[optionIndex].ratio : aspectRatio;
@@ -98,9 +116,11 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') cropper.fileInputRef.current?.click();
             }}
-            className={`group relative cursor-pointer overflow-hidden rounded-2xl border border-admin-sand/30 bg-admin-ink/5 ${
+            {...dropProps}
+            title="Click or drop a photo to replace"
+            className={`group relative cursor-pointer overflow-hidden rounded-2xl border bg-admin-ink/5 ${
               naturalPreview ? 'w-fit max-w-full' : 'w-full max-w-md'
-            }`}
+            } ${isDragging ? 'border-admin-green ring-2 ring-admin-green/40' : 'border-admin-sand/30'}`}
             style={naturalPreview ? undefined : { aspectRatio }}
           >
             <img
@@ -108,9 +128,15 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
               alt={label}
               className={naturalPreview ? 'block max-h-56 w-auto max-w-full' : 'h-full w-full object-cover'}
             />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/50 group-hover:opacity-100 group-active:bg-black/50 group-active:opacity-100">
-              <span className="rounded-full bg-admin-green px-4 py-2 text-sm font-semibold text-admin-bone">
-                Change photo
+            <div
+              className={`absolute inset-0 flex items-center justify-center transition ${
+                isDragging
+                  ? 'bg-black/50 opacity-100'
+                  : 'bg-black/0 opacity-0 group-hover:bg-black/50 group-hover:opacity-100 group-active:bg-black/50 group-active:opacity-100'
+              }`}
+            >
+              <span className="rounded-full bg-admin-green px-4 py-2 text-center text-sm font-semibold text-admin-bone">
+                {isDragging ? 'Drop to replace' : 'Change photo'}
               </span>
             </div>
           </div>
@@ -130,11 +156,17 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') cropper.fileInputRef.current?.click();
           }}
-          className="flex w-full max-w-md cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-admin-ink/25 text-admin-ink/60 transition hover:border-admin-green/60"
+          {...dropProps}
+          className={`flex w-full max-w-md cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-3 text-center transition ${
+            isDragging
+              ? 'border-admin-green bg-admin-green/10 text-admin-green'
+              : 'border-admin-ink/25 text-admin-ink/60 hover:border-admin-green/60'
+          }`}
           style={{ aspectRatio }}
         >
           <UploadIcon />
-          <span className="text-sm">Upload photo</span>
+          <span className="text-sm">{isDragging ? 'Drop to upload' : 'Upload photo'}</span>
+          {!isDragging ? <span className="text-xs text-admin-ink/45">or drag one here</span> : null}
         </div>
       )}
 
@@ -222,7 +254,10 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
               </button>
               <button
                 type="button"
-                onClick={cropper.closeCropModal}
+                onClick={() => {
+                  cropper.closeCropModal();
+                  onCropCancel?.();
+                }}
                 disabled={uploading}
                 className="rounded-full border border-admin-bone/30 px-5 py-3 text-sm text-admin-bone transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-70"
               >
