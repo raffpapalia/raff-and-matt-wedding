@@ -11,7 +11,7 @@ export default async function AdminGuestsPage({
   const params = searchParams instanceof Promise ? await searchParams : (searchParams ?? {});
 
   const [householdsRes, tagsRes, guestsRes, phaseRes] = await Promise.all([
-    supabase.from('households').select('id,name,slug,short_code,personal_message,personal_photo_url,thank_you_message,thank_you_photo_url,link_open_count,link_first_opened_at').order('created_at', { ascending: false }),
+    supabase.from('households').select('id,name,slug,short_code,personal_message,personal_photo_urls,thank_you_message,thank_you_photo_url,link_open_count,link_first_opened_at').order('created_at', { ascending: false }),
     supabase.from('guest_tags').select('household_id,tag'),
     supabase.from('guests').select('id,household_id,first_name,last_name,rsvp_status,comms_email,comms_sms,dietary_requirement'),
     supabase.from('phases').select('current_phase').order('created_at', { ascending: false }).limit(1),
@@ -64,7 +64,7 @@ export default async function AdminGuestsPage({
     ])
   );
   const householdMessageById = new Map(households.map((household) => [household.id, !!(household as any).personal_message?.trim()]));
-  const householdPhotoById = new Map(households.map((household) => [household.id, !!(household as any).personal_photo_url]));
+  const householdPhotoById = new Map(households.map((household) => [household.id, ((household as any).personal_photo_urls ?? []).length > 0]));
 
   const allTags = [...new Set(tags.map((item) => item.tag))].sort((a, b) => a.localeCompare(b));
 

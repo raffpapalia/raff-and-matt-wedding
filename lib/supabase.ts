@@ -20,7 +20,8 @@ export type Household = {
   name: string;
   slug: string;
   short_code: string;
-  personal_photo_url: string | null;
+  // "A note for you" photos, in display order (migration 033). Empty = none.
+  personal_photo_urls: string[];
   personal_message: string | null;
   thank_you_message: string | null;
   thank_you_photo_url: string | null;

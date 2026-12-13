@@ -2,8 +2,21 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabase';
 import { ADMIN_COOKIE_NAME, verifyAdminSession } from '@/lib/adminAuth';
+import { parsePersonalPhotoUrls } from '@/lib/householdPhotos';
 
 const PHOTO_BUCKET = 'household-photos';
+
+// Best-effort removal of uploaded photos from storage. Only touches files in this
+// project's household-photos bucket; failures are logged, never surfaced.
+async function removeStoredPhotos(urls: Array<string | null | undefined>, context: string) {
+  const paths = urls
+    .filter((url): url is string => typeof url === 'string' && url.includes('supabase.co/storage'))
+    .map(storagePathFromUrl)
+    .filter((path): path is string => Boolean(path));
+  if (paths.length === 0) return;
+  const removeRes = await supabaseServer.storage.from(PHOTO_BUCKET).remove(paths);
+  if (removeRes.error) console.error(`[admin:guests:${context}] failed to delete photos`, removeRes.error);
+}
 
 function storagePathFromUrl(url: string): string | null {
   const marker = `/storage/v1/object/public/${PHOTO_BUCKET}/`;
@@ -29,19 +42,29 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const thank_you_message = String(formData.get('thank_you_message') ?? '');
   const plus_one_allowance = Number(formData.get('plus_one_allowance') ?? 0);
 
-  const personal_photo_url = String(formData.get('personal_photo_url') ?? '');
+  const personal_photo_urls = parsePersonalPhotoUrls(formData.get('personal_photo_urls'));
   const thank_you_photo_url = String(formData.get('thank_you_photo_url') ?? '');
 
   try {
+    // Remember the current photos so any taken out of the list can be deleted
+    // from storage once the save succeeds.
+    const before = await supabaseServer.from('households').select('personal_photo_urls').eq('id', id).single();
+    const previousPhotos: string[] = before.data?.personal_photo_urls ?? [];
+
     const upd = await supabaseServer.from('households').update({
       name,
       slug,
       personal_message: personal_message || null,
       thank_you_message: thank_you_message || null,
       plus_one_allowance,
-      personal_photo_url: personal_photo_url || null,
+      personal_photo_urls,
       thank_you_photo_url: thank_you_photo_url || null,
     }).eq('id', id).select('id').single();
+
+    if (!upd.error) {
+      const removed = previousPhotos.filter(url => !personal_photo_urls.includes(url) && url !== thank_you_photo_url);
+      await removeStoredPhotos(removed, 'patch');
+    }
 
     if (upd.error) {
       console.error('[admin:guests:patch] update household error', {
@@ -178,7 +201,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   try {
     const householdRes = await supabaseServer
       .from('households')
-      .select('id,personal_photo_url,thank_you_photo_url')
+      .select('id,personal_photo_urls,thank_you_photo_url')
       .eq('id', id)
       .single();
 
@@ -220,18 +243,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Failed to delete guests' }, { status: 500 });
     }
 
-    const photoUrls = [householdRes.data.personal_photo_url, householdRes.data.thank_you_photo_url];
-    for (const url of photoUrls) {
-      if (typeof url === 'string' && url.includes('supabase.co/storage')) {
-        const path = storagePathFromUrl(url);
-        if (path) {
-          const removeRes = await supabaseServer.storage.from(PHOTO_BUCKET).remove([path]);
-          if (removeRes.error) {
-            console.error('[admin:guests:delete] failed to delete photo', removeRes.error);
-          }
-        }
-      }
-    }
+    await removeStoredPhotos(
+      [...(householdRes.data.personal_photo_urls ?? []), householdRes.data.thank_you_photo_url],
+      'delete',
+    );
 
     const householdDeleteRes = await supabaseServer.from('households').delete().eq('id', id);
     if (householdDeleteRes.error) {

@@ -4,6 +4,7 @@ import React, { FormEvent, useEffect, useMemo, useState, useTransition } from 'r
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PhotoUpload from '../../../components/PhotoUpload';
+import PersonalPhotosField from '../../../components/PersonalPhotosField';
 import type { GiftReceived } from './page';
 
 function formatAud(amount: number): string {
@@ -208,7 +209,7 @@ interface HouseholdFormData {
   personal_message?: string | null;
   thank_you_message?: string | null;
   thank_you_photo_url?: string | null;
-  personal_photo_url?: string | null;
+  personal_photo_urls?: string[] | null;
   plus_one_allowance: number;
   guests?: Array<{
     id?: string;
@@ -306,7 +307,7 @@ export default function EditHouseholdForm({
   const [showTagSuggestions, setShowTagSuggestions] = useState(false);
   const [personalMessage, setPersonalMessage] = useState(initial?.personal_message ?? '');
   const [plusOneAllowance, setPlusOneAllowance] = useState(initial?.plus_one_allowance ?? 0);
-  const [personalPhotoUrl, setPersonalPhotoUrl] = useState<string | null>(initial?.personal_photo_url ?? null);
+  const [personalPhotos, setPersonalPhotos] = useState<string[]>(initial?.personal_photo_urls ?? []);
   const [thankYouPhotoUrl, setThankYouPhotoUrl] = useState<string | null>(initial?.thank_you_photo_url ?? null);
   const [thankYouMessage, setThankYouMessage] = useState(initial?.thank_you_message ?? '');
   const [guests, setGuests] = useState<ReturnType<typeof makeGuestState>[]>(
@@ -334,7 +335,7 @@ export default function EditHouseholdForm({
     setTags((initial?.tags ?? []).join(', '));
     setPersonalMessage(initial?.personal_message ?? '');
     setPlusOneAllowance(initial?.plus_one_allowance ?? 0);
-    setPersonalPhotoUrl(initial?.personal_photo_url ?? null);
+    setPersonalPhotos(initial?.personal_photo_urls ?? []);
     setThankYouPhotoUrl(initial?.thank_you_photo_url ?? null);
     setThankYouMessage(initial?.thank_you_message ?? '');
     setGuests(
@@ -547,7 +548,7 @@ export default function EditHouseholdForm({
           comms_email: guest.commsEmail,
           comms_sms: guest.commsSms,
         }))));
-        formData.append('personal_photo_url', personalPhotoUrl ?? '');
+        formData.append('personal_photo_urls', JSON.stringify(personalPhotos.filter(Boolean)));
         formData.append('thank_you_photo_url', thankYouPhotoUrl ?? '');
 
         const response = await fetch(`/admin/api/guests/${initial.id}`, { method: 'PATCH', body: formData });
@@ -839,15 +840,10 @@ export default function EditHouseholdForm({
 
         <SectionDivider />
 
-        {/* Section 3: Invitation photo */}
+        {/* Section 3: Invitation photos */}
         <section className="space-y-4">
-          <SectionHeading title="Invitation photo" />
-          <PhotoUpload
-            value={personalPhotoUrl}
-            onChange={setPersonalPhotoUrl}
-            aspectRatio={3 / 4}
-            label="Personal photo"
-          />
+          <SectionHeading title="Invitation photos" />
+          <PersonalPhotosField photos={personalPhotos} onChange={setPersonalPhotos} />
         </section>
 
         <SectionDivider />

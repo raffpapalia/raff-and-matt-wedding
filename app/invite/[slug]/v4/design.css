@@ -188,8 +188,89 @@
 }
 
 .mr-v4 .mr-note-photo-solo {
-  max-width: 360px;
   margin: clamp(28px, 4vw, 44px) auto 0;
+}
+/* Photos + message: give the carousel the wider column so landscape shots
+   aren't squeezed; the italic message reads fine narrower. */
+@media (min-width: 720px) {
+  .mr-v4 .mr-note-grid.mr-note-grid--carousel {
+    grid-template-columns: 1.2fr 0.8fr;
+  }
+}
+
+/* Photo carousel (PhotoCarousel.tsx) — same behaviour as the registry's travel
+   strip: equal height, natural width, scroll-snap, dots that track the photo in
+   view. Colours are for the Sand surface it sits on in "A note for you": Ink
+   dots, Deep Green active dot (Sand's selected role), Ink focus ring. */
+.mr-v4 .mr-carousel {
+  min-width: 0;
+}
+.mr-v4 .mr-carousel-strip {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.mr-v4 .mr-carousel-strip::-webkit-scrollbar {
+  display: none;
+}
+.mr-v4 .mr-carousel-item {
+  --carousel-height: clamp(280px, 30vw, 420px);
+  flex: 0 0 auto;
+  height: var(--carousel-height);
+  min-width: calc(var(--carousel-height) * 0.75);
+  max-width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  scroll-snap-align: start;
+  background: rgba(11, 33, 24, 0.08);
+}
+.mr-v4 .mr-carousel-item img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: cover;
+}
+/* Centred variant: auto margins on the ends centre the row when it fits, and
+   collapse to nothing (normal scrolling) when it overflows. */
+.mr-v4 .mr-carousel--centred .mr-carousel-item:first-child {
+  margin-left: auto;
+}
+.mr-v4 .mr-carousel--centred .mr-carousel-item:last-child {
+  margin-right: auto;
+}
+.mr-v4 .mr-carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.mr-v4 .mr-carousel-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(11, 33, 24, 0.25);
+  cursor: pointer;
+  transition: 0.2s;
+  touch-action: manipulation;
+}
+.mr-v4 .mr-carousel-dot:hover:not(.is-active) {
+  background: rgba(11, 33, 24, 0.5);
+}
+.mr-v4 .mr-carousel-dot.is-active {
+  width: 22px;
+  background: var(--green-deep);
+}
+.mr-v4 .mr-carousel-dot:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
 
 /* Running order (lineup of acts) — time-then-label flex row, not a 3-col grid */

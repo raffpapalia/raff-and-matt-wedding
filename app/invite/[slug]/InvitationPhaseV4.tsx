@@ -13,6 +13,7 @@ import RunningOrder from './v4/components/RunningOrder';
 import CalendarControl from './v4/components/CalendarControl';
 import BandQuote from './v4/components/BandQuote';
 import TreatedPhoto from './v4/components/TreatedPhoto';
+import PhotoCarousel from './v4/components/PhotoCarousel';
 import Names from './v4/components/Names';
 import { BLOOM_HERO, BLOOM_GRAIN_URL } from './v4/bloom';
 import { tokens } from './v4/tokens';
@@ -254,6 +255,8 @@ export default function InvitationPhaseV4({
 }: InvitationPhaseV4Props) {
   const [name1, name2] = coupleNames.includes(' & ') ? coupleNames.split(' & ') : [coupleNames, ''];
   const hasPhoto = Boolean(couplePhotoUrl);
+  const personalPhotos = (household.personal_photo_urls ?? []).filter(Boolean);
+  const hasPersonalPhotos = personalPhotos.length > 0;
 
   const orderList = sectionOrder.length > 0 ? sectionOrder : DEFAULT_SECTION_ORDER;
   const isVisible = (id: string) => {
@@ -420,27 +423,27 @@ export default function InvitationPhaseV4({
       </header>
 
       {/* ── A NOTE FOR YOU — household-driven, optional ── */}
-      {(household.personal_message || household.personal_photo_url) && (
+      {(household.personal_message || hasPersonalPhotos) && (
         <div data-surface="sand">
           <Section variant="sand" id="note">
             <SectionPill label="A note for you" surface="sand" />
-            {household.personal_message && household.personal_photo_url && (
-              <Reveal className="mr-note-grid">
-                <TreatedPhoto src={household.personal_photo_url} alt="" ratio={3 / 4} shape="rect" frameColor={tokens.greenDeep} />
+            {household.personal_message && hasPersonalPhotos && (
+              <Reveal className="mr-note-grid mr-note-grid--carousel">
+                <PhotoCarousel photos={personalPhotos} label="Photos for you" />
                 <div className="mr-note-message">
                   <p style={{ whiteSpace: 'pre-line', color: tokens.ink }}>{household.personal_message}</p>
                 </div>
               </Reveal>
             )}
-            {household.personal_message && !household.personal_photo_url && (
+            {household.personal_message && !hasPersonalPhotos && (
               <Reveal className="mr-note-solo">
                 <p style={{ whiteSpace: 'pre-line', color: tokens.ink }}>{household.personal_message}</p>
                 <p className="mr-note-sign">— {coupleNames}</p>
               </Reveal>
             )}
-            {!household.personal_message && household.personal_photo_url && (
+            {!household.personal_message && hasPersonalPhotos && (
               <Reveal className="mr-note-photo-solo">
-                <TreatedPhoto src={household.personal_photo_url} alt="" ratio={3 / 4} shape="rect" frameColor={tokens.greenDeep} />
+                <PhotoCarousel photos={personalPhotos} label="Photos for you" centred />
               </Reveal>
             )}
           </Section>

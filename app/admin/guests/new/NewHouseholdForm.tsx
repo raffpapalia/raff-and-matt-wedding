@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import PhotoUpload from '../../components/PhotoUpload';
+import PersonalPhotosField from '../../components/PersonalPhotosField';
 
 const dietaryOptions = [
   { value: 'none', label: 'No preference' },
@@ -141,7 +141,7 @@ export default function NewHouseholdForm() {
   const [showTagSuggestions, setShowTagSuggestions] = useState(false);
   const [personalMessage, setPersonalMessage] = useState('');
   const [plusOneAllowance, setPlusOneAllowance] = useState(0);
-  const [personalPhotoUrl, setPersonalPhotoUrl] = useState<string | null>(null);
+  const [personalPhotos, setPersonalPhotos] = useState<string[]>([]);
   const [guests, setGuests] = useState([initialGuest]);
   const [guestErrors, setGuestErrors] = useState<GuestErrors[]>([{}]);
   const [householdMatches, setHouseholdMatches] = useState<HouseholdMatch[]>([]);
@@ -329,9 +329,7 @@ export default function NewHouseholdForm() {
       comms_sms: guest.commsSms,
     }))));
 
-    if (personalPhotoUrl) {
-      formData.append('personal_photo_url', personalPhotoUrl);
-    }
+    formData.append('personal_photo_urls', JSON.stringify(personalPhotos.filter(Boolean)));
 
     startTransition(async () => {
       try {
@@ -597,16 +595,10 @@ export default function NewHouseholdForm() {
 
       <SectionDivider />
 
-      {/* Section 3: Invitation photo */}
+      {/* Section 3: Invitation photos */}
       <section className="space-y-4">
-        <SectionHeading title="Invitation photo" />
-        <PhotoUpload
-          value={personalPhotoUrl}
-          onChange={setPersonalPhotoUrl}
-          aspectRatio={3 / 4}
-          label="Personal photo"
-        />
-        <p className={helperClass}>Optional. Shown on their save the date and invitation pages.</p>
+        <SectionHeading title="Invitation photos" />
+        <PersonalPhotosField photos={personalPhotos} onChange={setPersonalPhotos} />
       </section>
 
       <SectionDivider />

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabase';
 import { ADMIN_COOKIE_NAME, verifyAdminSession } from '@/lib/adminAuth';
+import { parsePersonalPhotoUrls } from '@/lib/householdPhotos';
 
 function slugify(text: string) {
   return text
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   const personal_message = formData.get('personal_message');
   const plus_one_allowance = Number(formData.get('plus_one_allowance') ?? 0);
   const guests = parseJsonField(formData.get('guests')) ?? [];
-  const personal_photo_url = formData.get('personal_photo_url');
+  const personal_photo_urls = parsePersonalPhotoUrls(formData.get('personal_photo_urls'));
 
   if (typeof name !== 'string' || !name.trim()) {
     return NextResponse.json({ message: 'Household name is required.' }, { status: 400 });
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
       slug: finalSlug,
       personal_message: typeof personal_message === 'string' && personal_message.trim() ? personal_message : null,
       plus_one_allowance,
-      personal_photo_url: typeof personal_photo_url === 'string' && personal_photo_url ? personal_photo_url : null,
+      personal_photo_urls,
     }).select('id').single();
 
     if (householdInsert.error || !householdInsert.data) {
