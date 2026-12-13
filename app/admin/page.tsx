@@ -278,7 +278,13 @@ function LoginForm({ error }: { error?: string }) {
       <p className="text-sm uppercase tracking-[0.35em] text-admin-sand">Admin login</p>
       <h1 className="mt-4 text-3xl font-semibold text-admin-bone">Enter your password</h1>
       <p className="mt-3 text-admin-bone/60">This admin panel is protected by the shared wedding password.</p>
-      {error ? <div className="mt-6 rounded-2xl bg-admin-persimmon/10 px-4 py-3 text-sm text-admin-persimmon">Invalid password, please try again.</div> : null}
+      {error ? (
+        <div className="mt-6 rounded-2xl bg-admin-persimmon/10 px-4 py-3 text-sm text-admin-persimmon">
+          {error === 'too-many'
+            ? 'Too many sign-in attempts. Please wait 15 minutes and try again.'
+            : 'Invalid password, please try again.'}
+        </div>
+      ) : null}
       <form action="/admin/api/login" method="post" className="mt-8 space-y-6">
         <label className="block text-sm font-medium text-admin-bone/80">
           Password

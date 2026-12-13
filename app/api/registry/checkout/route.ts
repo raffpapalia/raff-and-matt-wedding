@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { LIMITS, withinRateLimit } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabase';
 import { createOrderCheckoutSession } from '@/lib/stripe/checkout';
 import {
@@ -25,6 +26,9 @@ type CheckoutBody = {
 };
 
 export async function POST(request: NextRequest) {
+  if (!(await withinRateLimit(request, LIMITS.registryOrder))) {
+    return NextResponse.json({ message: 'Too many attempts. Please wait a few minutes and try again.' }, { status: 429 });
+  }
   let body: CheckoutBody;
   try {
     body = await request.json();

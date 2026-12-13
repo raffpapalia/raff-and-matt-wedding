@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { LIMITS, withinRateLimit } from '@/lib/rateLimit';
 import { getSettings } from '@/lib/supabase';
 import {
   createOrder,
@@ -23,6 +24,9 @@ type ManualBody = {
 };
 
 export async function POST(request: NextRequest) {
+  if (!(await withinRateLimit(request, LIMITS.registryOrder))) {
+    return NextResponse.json({ message: 'Too many attempts. Please wait a few minutes and try again.' }, { status: 429 });
+  }
   let body: ManualBody;
   try {
     body = await request.json();

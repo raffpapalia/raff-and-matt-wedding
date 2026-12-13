@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { LIMITS, withinRateLimit } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabase';
 import { matchHouseholdName, matchesNamePrefix, normHousehold, significantTokens } from '@/lib/nameMatch';
 import { householdRef } from '@/lib/registry/beneficiaryRef';
@@ -21,6 +22,9 @@ const MIN_QUERY_LENGTH = 2;
 const MAX_RESULTS = 8;
 
 export async function GET(request: Request) {
+  if (!(await withinRateLimit(request, LIMITS.registrySearch))) {
+    return NextResponse.json({ matches: [] }, { status: 429 });
+  }
   const { searchParams } = new URL(request.url);
   const q = searchParams.get('q')?.trim() ?? '';
 

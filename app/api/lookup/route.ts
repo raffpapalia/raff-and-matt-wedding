@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
 import { sendGuestEmail } from '@/lib/email/sendEmail';
+import { LIMITS, withinRateLimit } from '@/lib/rateLimit';
+
+// ilike treats % and _ as wildcards; escape them so the match is literal.
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: NextRequest) {
   try {
+    // Each match sends an email, so cap lookups per visitor. Over the limit the
+    // reply is the same "success" as always: it never reveals anything.
+    if (!(await withinRateLimit(request, LIMITS.lookup))) {
+      return NextResponse.json({ success: true });
+    }
+
     const { lastName, email } = await request.json();
 
     if (
@@ -23,8 +33,8 @@ export async function POST(request: NextRequest) {
     const { data: guests } = await supabaseServer
       .from('guests')
       .select('id, first_name, email, household_id')
-      .ilike('last_name', trimmedLastName)
-      .ilike('email', trimmedEmail);
+      .ilike('last_name', escapeLike(trimmedLastName))
+      .ilike('email', escapeLike(trimmedEmail));
 
     if (guests && guests.length === 1) {
       const guest = guests[0];
@@ -40,11 +50,15 @@ export async function POST(request: NextRequest) {
         if (household) {
           // Send regardless of comms_email — the guest is actively requesting their link
           try {
+            // Logged against the live phase, so the comms dashboard's per-phase
+            // view counts it in the right place.
+            const { data: phaseRow } = await getCurrentPhase();
+            const phase = (phaseRow?.current_phase as PhaseName | undefined) ?? 'invitation';
             const result = await sendGuestEmail(
               { id: guest.id, first_name, email: guestEmail },
               household,
               'link_recovery',
-              'save_the_date'
+              phase
             );
             if (!result.success) {
               console.error('[Lookup API] sendGuestEmail failed:', result.error);
