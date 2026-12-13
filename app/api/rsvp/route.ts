@@ -8,14 +8,49 @@ import { sendHouseholdSms, type SmsTemplate } from '@/lib/sms/sendSms';
 // sends to guests where (contact value exists AND that channel's toggle is on).
 // Failures here must never surface to the RSVP submitter, so this is always
 // called after the save has succeeded and wrapped in try/catch by the caller.
+//
+// First RSVP: each guest gets the message for their own answer, so a split
+// household is handled per person — "attending" guests get rsvp_confirmation
+// ("You're coming!"), "declined" guests get rsvp_declined. Re-submissions send
+// the neutral rsvp_updated to everyone eligible, whatever they answered.
 async function sendRsvpConfirmationToHousehold(householdId: string, isFirstSubmission: boolean) {
-  const templateKey: EmailTemplate & SmsTemplate = isFirstSubmission ? 'rsvp_confirmation' : 'rsvp_updated';
   const { data: phaseRow } = await getCurrentPhase();
   const phase = (phaseRow?.current_phase as PhaseName | undefined) ?? 'invitation';
 
+  // Only send on channels where that template is switched on (Templates page), so
+  // turning one off means "don't send", not a failed send in the comms log.
+  const send = async (templateKey: EmailTemplate & SmsTemplate, guestIds?: string[]) => {
+    const { data: active } = await supabaseServer
+      .from('email_templates')
+      .select('channel')
+      .eq('key', templateKey)
+      .eq('is_active', true);
+    const channels = new Set((active ?? []).map((row) => row.channel));
+    await Promise.all([
+      channels.has('email')
+        ? sendHouseholdEmail(householdId, templateKey, phase, 'all', undefined, undefined, guestIds)
+        : null,
+      channels.has('sms') ? sendHouseholdSms(householdId, templateKey, phase, 'all', undefined, guestIds) : null,
+    ]);
+  };
+
+  if (!isFirstSubmission) {
+    await send('rsvp_updated');
+    return;
+  }
+
+  // Read back the statuses this submission just saved.
+  const { data: savedGuests } = await supabaseServer
+    .from('guests')
+    .select('id, rsvp_status')
+    .eq('household_id', householdId);
+
+  const attendingIds = (savedGuests ?? []).filter((g) => g.rsvp_status === 'attending').map((g) => g.id);
+  const declinedIds = (savedGuests ?? []).filter((g) => g.rsvp_status === 'declined').map((g) => g.id);
+
   await Promise.all([
-    sendHouseholdEmail(householdId, templateKey, phase, 'all'),
-    sendHouseholdSms(householdId, templateKey, phase, 'all'),
+    attendingIds.length > 0 ? send('rsvp_confirmation', attendingIds) : null,
+    declinedIds.length > 0 ? send('rsvp_declined', declinedIds) : null,
   ]);
 }
 

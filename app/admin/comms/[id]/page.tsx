@@ -32,11 +32,20 @@ export type DetailComm = {
   complained_at: string | null;
 };
 
+// Invite link opens while one phase was live (household_phase_opens, migration 034).
+export type PhaseOpen = {
+  phase: PhaseName;
+  open_count: number;
+  first_opened_at: string | null;
+  last_opened_at: string | null;
+  count_is_estimate: boolean;
+};
+
 export default async function CommsDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdminAuth();
   const { id } = await params;
 
-  const [householdRes, guestsRes, commsRes, tagsRes, phaseRes, templatesRes, smsTemplatesRes] = await Promise.all([
+  const [householdRes, guestsRes, commsRes, tagsRes, phaseRes, templatesRes, smsTemplatesRes, phaseOpensRes] = await Promise.all([
     supabase.from('households').select('id,name,slug,link_open_count,link_first_opened_at,link_last_opened_at').eq('id', id).single(),
     supabase
       .from('guests')
@@ -59,6 +68,10 @@ export default async function CommsDetailPage({ params }: { params: Promise<{ id
       .from('email_templates')
       .select('id, key, phase, body, trigger_type, is_active, updated_at')
       .eq('channel', 'sms'),
+    supabaseServer
+      .from('household_phase_opens')
+      .select('phase,open_count,first_opened_at,last_opened_at,count_is_estimate')
+      .eq('household_id', id),
   ]);
 
   if (!householdRes.data) notFound();
@@ -135,6 +148,7 @@ export default async function CommsDetailPage({ params }: { params: Promise<{ id
         linkOpenCount={(household as any).link_open_count ?? 0}
         linkFirstOpenedAt={(household as any).link_first_opened_at ?? null}
         linkLastOpenedAt={(household as any).link_last_opened_at ?? null}
+        phaseOpens={(phaseOpensRes.data ?? []) as PhaseOpen[]}
         guests={guests}
         comms={comms}
         templates={emailTemplates}

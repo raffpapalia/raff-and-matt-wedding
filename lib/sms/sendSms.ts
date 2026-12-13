@@ -150,7 +150,10 @@ export async function sendHouseholdSms(
   template: SmsTemplate | undefined,
   phase: PhaseName,
   mode: SmsSendMode = 'all',
-  custom?: CustomSmsContent
+  custom?: CustomSmsContent,
+  // Optional: only text these guests (still subject to the usual mobile + comms_sms
+  // checks). Used by the RSVP sends, where each guest gets the message for their own answer.
+  onlyGuestIds?: string[]
 ): Promise<SmsSendResult> {
   const { data: household, error: householdError } = await supabaseServer
     .from('households')
@@ -169,6 +172,11 @@ export async function sendHouseholdSms(
   }
 
   let guests = qualifyingGuests ?? [];
+
+  if (onlyGuestIds) {
+    const only = new Set(onlyGuestIds);
+    guests = guests.filter((g) => only.has(g.id));
+  }
 
   if (mode === 'not_yet_texted') {
     const alreadyTextedList = await getGuestsTextedForPhase(householdId, phase);

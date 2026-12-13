@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { DetailGuest, DetailComm } from './page';
+import type { DetailGuest, DetailComm, PhaseOpen } from './page';
 import type { EmailTemplateRow, SmsTemplateRow } from '../templates/page';
 import type { EmailTemplateKey } from '@/lib/email/renderTemplate';
 import type { PhaseName } from '@/lib/supabase';
@@ -59,6 +59,7 @@ export default function CommsDetailClient({
   linkOpenCount,
   linkFirstOpenedAt,
   linkLastOpenedAt,
+  phaseOpens,
   guests,
   comms,
   templates,
@@ -73,6 +74,7 @@ export default function CommsDetailClient({
   linkOpenCount: number;
   linkFirstOpenedAt: string | null;
   linkLastOpenedAt: string | null;
+  phaseOpens: PhaseOpen[];
   guests: DetailGuest[];
   comms: DetailComm[];
   templates: EmailTemplateRow[];
@@ -698,34 +700,62 @@ export default function CommsDetailClient({
         <div className="rounded-3xl border border-admin-sand/20 bg-white p-8">
           <p className="text-sm uppercase tracking-[0.3em] text-admin-green">Invite link</p>
           <h2 className="mt-1 mb-6 text-xl font-semibold text-admin-ink">Link activity</h2>
+          {/* Opens per phase: the live phase always shows (even if not opened yet),
+              earlier phases only if they were opened. */}
+          <table className="mb-6 w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-[0.2em] text-admin-ink/45">
+                <th className="pb-2 pr-3 font-normal">Phase</th>
+                <th className="pb-2 pr-3 text-right font-normal">Opens</th>
+                <th className="pb-2 pr-3 text-right font-normal">First</th>
+                <th className="pb-2 text-right font-normal">Last</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(['save_the_date', 'invitation', 'pre_wedding', 'thank_you'] as PhaseName[])
+                .map((phase) => ({ phase, open: phaseOpens.find((o) => o.phase === phase) }))
+                .filter(({ phase, open }) => phase === currentPhase || (open?.open_count ?? 0) > 0)
+                .map(({ phase, open }) => (
+                  <tr key={phase} className="border-t border-admin-sand/20">
+                    <td className="py-3 pr-3 text-admin-ink/70">
+                      {PHASE_LABELS[phase]}
+                      {phase === currentPhase ? <span className="ml-1 text-xs text-admin-green">(live)</span> : null}
+                    </td>
+                    <td
+                      className="py-3 pr-3 text-right font-medium text-admin-ink"
+                      title={open?.count_is_estimate ? 'Recorded before per-phase tracking: at least this many' : undefined}
+                    >
+                      {open && open.open_count > 0 ? `${open.open_count}${open.count_is_estimate ? '+' : ''}` : 'Not yet'}
+                    </td>
+                    <td
+                      className="py-3 pr-3 text-right text-admin-ink/70"
+                      title={open?.first_opened_at ? new Date(open.first_opened_at).toLocaleString() : undefined}
+                    >
+                      {open?.first_opened_at ? relativeTime(open.first_opened_at) : '—'}
+                    </td>
+                    <td
+                      className="py-3 text-right text-admin-ink/70"
+                      title={open?.last_opened_at ? new Date(open.last_opened_at).toLocaleString() : undefined}
+                    >
+                      {open?.last_opened_at ? relativeTime(open.last_opened_at) : '—'}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
           <table className="w-full text-sm">
             <tbody>
               <tr className="border-t border-admin-sand/20">
-                <td className="py-3 pr-4 text-admin-ink/50">Status</td>
-                <td className="py-3 text-right font-medium text-admin-ink">
-                  {linkOpenCount > 0 ? 'Opened' : 'Not yet opened'}
-                </td>
-              </tr>
-              <tr className="border-t border-admin-sand/20">
-                <td className="py-3 pr-4 text-admin-ink/50">Times opened</td>
-                <td className="py-3 text-right font-medium text-admin-ink">{linkOpenCount}</td>
-              </tr>
-              <tr className="border-t border-admin-sand/20">
-                <td className="py-3 pr-4 text-admin-ink/50">First opened</td>
+                <td className="py-3 pr-4 text-admin-ink/50">All-time opens</td>
                 <td
                   className="py-3 text-right font-medium text-admin-ink"
-                  title={linkFirstOpenedAt ? new Date(linkFirstOpenedAt).toLocaleString() : undefined}
+                  title={
+                    linkFirstOpenedAt && linkLastOpenedAt
+                      ? `First ${new Date(linkFirstOpenedAt).toLocaleString()} · last ${new Date(linkLastOpenedAt).toLocaleString()}`
+                      : undefined
+                  }
                 >
-                  {linkFirstOpenedAt ? relativeTime(linkFirstOpenedAt) : '—'}
-                </td>
-              </tr>
-              <tr className="border-t border-admin-sand/20">
-                <td className="py-3 pr-4 text-admin-ink/50">Last opened</td>
-                <td
-                  className="py-3 text-right font-medium text-admin-ink"
-                  title={linkLastOpenedAt ? new Date(linkLastOpenedAt).toLocaleString() : undefined}
-                >
-                  {linkLastOpenedAt ? relativeTime(linkLastOpenedAt) : '—'}
+                  {linkOpenCount}
                 </td>
               </tr>
               <tr className="border-t border-admin-sand/20">

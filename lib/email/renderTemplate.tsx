@@ -15,6 +15,7 @@ export type EmailTemplateKey =
   | 'rsvp_reminder'
   | 'rsvp_confirmation'
   | 'rsvp_updated'
+  | 'rsvp_declined'
   | 'pre_wedding'
   | 'thank_you'
   | 'link_recovery'
@@ -26,6 +27,7 @@ const EYEBROW_LABELS: Record<EmailTemplateKey, string> = {
   rsvp_reminder: 'RSVP Reminder',
   rsvp_confirmation: "You're Confirmed",
   rsvp_updated: 'RSVP Updated',
+  rsvp_declined: 'Thanks for Letting Us Know',
   pre_wedding: 'Almost Time',
   thank_you: 'Thank You',
   link_recovery: 'Your Invitation Link',

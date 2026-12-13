@@ -34,7 +34,10 @@ const TEMPLATE_DESCRIPTIONS: Record<string, string> = {
   save_the_date: 'Sends automatically to every guest when you switch the wedding into the Save the Date phase.',
   invitation: 'Sends automatically to every guest when you switch the wedding into the Invitation phase.',
   rsvp_reminder: "Send manually, whenever you choose, to guests who haven't RSVPed yet.",
-  rsvp_confirmation: "Sends automatically to a household's eligible guests the moment they submit their first RSVP.",
+  rsvp_confirmation:
+    "Sends automatically, on a household's first RSVP, to each eligible guest who said yes. In a split household only the guests who are coming get this one.",
+  rsvp_declined:
+    "Sends automatically, on a household's first RSVP, to each eligible guest who said no. In a split household only the guests who can't make it get this one.",
   rsvp_updated: "Sends automatically to a household's eligible guests when they re-submit an RSVP that was already on file.",
   pre_wedding: 'Sends automatically to every guest when you switch the wedding into the Pre-wedding phase.',
   thank_you: 'Sends automatically to every guest when you switch the wedding into the Thank You phase.',
@@ -55,6 +58,7 @@ const PHASE_TABS: PhaseTab[] = [
       { label: 'Invitation', key: 'invitation' },
       { label: 'RSVP Reminder', key: 'rsvp_reminder' },
       { label: 'RSVP Confirmation', key: 'rsvp_confirmation' },
+      { label: 'RSVP Declined', key: 'rsvp_declined' },
       { label: 'RSVP Updated', key: 'rsvp_updated' },
     ],
   },

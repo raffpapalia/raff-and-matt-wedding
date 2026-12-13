@@ -15,6 +15,21 @@ import BothConfirmModal, { type BothPreview } from './BothConfirmModal';
 
 // --- Helpers ---
 
+// "Opened" cell for the viewed phase: how many times and when last, or "Not yet".
+// Backfilled counts are minimums, shown as "1+×".
+function OpenedSummary({ row }: { row: CommsSummaryRow }) {
+  if (row.openCount === 0) return <span className="text-admin-ink/40">Not yet</span>;
+  return (
+    <span title={row.openCountIsEstimate ? 'Recorded before per-phase tracking: at least this many opens' : undefined}>
+      <span className="font-medium text-admin-green">
+        {row.openCount}
+        {row.openCountIsEstimate ? '+' : ''}×
+      </span>
+      {row.lastOpenedAt ? <span className="text-admin-ink/50"> · {relativeTime(row.lastOpenedAt)}</span> : null}
+    </span>
+  );
+}
+
 function relativeTime(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
@@ -79,6 +94,7 @@ export default function CommsClient({
   templates,
   smsTemplates,
   currentPhase,
+  viewPhase,
   defaultTemplateKey,
   defaultSmsTemplateKey,
 }: {
@@ -86,6 +102,9 @@ export default function CommsClient({
   templates: EmailTemplateRow[];
   smsTemplates: SmsTemplateRow[];
   currentPhase: PhaseName;
+  // The phase the statuses and opens are for (the picker on the page). Sending
+  // always uses currentPhase.
+  viewPhase: PhaseName;
   defaultTemplateKey: EmailTemplateKey | null;
   defaultSmsTemplateKey: EmailTemplateKey | null;
 }) {
@@ -653,7 +672,10 @@ export default function CommsClient({
                 'email'
               )
             }
-            disabled={previewLoadingId === 'bulk-unsent' || sending || unsentIds.length === 0}
+            // "Unsent" is worked out for the viewed phase, so it only lines up with what
+            // would be sent when viewing the live phase.
+            disabled={previewLoadingId === 'bulk-unsent' || sending || unsentIds.length === 0 || viewPhase !== currentPhase}
+            title={viewPhase !== currentPhase ? 'Switch back to the live phase to send to unsent households' : undefined}
             className="rounded-full border-admin-sand/40 bg-white px-4 py-2 text-sm text-admin-ink/80 transition hover:border-admin-green/40 hover:text-admin-green disabled:opacity-50"
           >
             {previewLoadingId === 'bulk-unsent' ? 'Checking…' : `Email unsent only (${tabCounts.not_sent})`}
@@ -680,6 +702,9 @@ export default function CommsClient({
                       {row.guestCount} guest{row.guestCount === 1 ? '' : 's'} · {row.smsReadyCount} SMS · {row.emailReadyCount} email
                       {' · '}
                       {row.lastContacted ? relativeTime(row.lastContacted) : 'never contacted'}
+                    </p>
+                    <p className="mt-0.5 text-xs text-admin-ink/55">
+                      Opened: <OpenedSummary row={row} />
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
                       <span className="text-admin-ink/45">SMS</span>
@@ -745,13 +770,14 @@ export default function CommsClient({
                 <th className="px-4 py-3">SMS</th>
                 <th className="px-4 py-3">Email</th>
                 <th className="px-4 py-3">Last contacted</th>
+                <th className="px-4 py-3">Opened</th>
                 <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-admin-ink/60">
+                  <td colSpan={8} className="px-4 py-8 text-center text-sm text-admin-ink/60">
                     No households match this filter.
                   </td>
                 </tr>
@@ -799,6 +825,9 @@ export default function CommsClient({
                       ) : (
                         <span className="text-admin-ink/40">Never</span>
                       )}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-admin-ink/60">
+                      <OpenedSummary row={row} />
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">

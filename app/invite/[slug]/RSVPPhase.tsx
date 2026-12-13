@@ -154,6 +154,8 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
   const [submittedCounts, setSubmittedCounts] = useState({ attending: 0, total: 0 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set after a submit attempt with someone unanswered, so their row is flagged.
+  const [showUnanswered, setShowUnanswered] = useState(false);
   // Form visibility is owned by the parent (InvitationPhaseV4): this component is
   // only mounted once the ticket-stub CTA is pressed, so it always renders the
   // form straight away (pre-filled from any saved response). The pre-edit
@@ -234,8 +236,21 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
+
+    // Every invited guest needs a Yes or No. An unanswered guest used to be saved
+    // as "declined", so one person replying just for themselves could quietly
+    // decline everyone else in the household.
+    const unanswered = guests.filter(g => formData[g.id]?.attending === null);
+    if (unanswered.length > 0) {
+      setShowUnanswered(true);
+      const names = unanswered.map(g => g.first_name);
+      const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+      setError(`Please choose Yes or No for ${list} before sending.`);
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const allGuests = Object.entries(formData).map(([guestId, data]) => ({
@@ -366,6 +381,11 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
                   No
                 </button>
               </div>
+              {showUnanswered && formData[guest.id].attending === null && (
+                <p className="rv-error" role="alert" style={{ marginTop: 12 }}>
+                  Please choose Yes or No for {guest.first_name}.
+                </p>
+              )}
             </div>
 
             {/* Dietary Requirements - Only show if attending */}

@@ -101,6 +101,14 @@ async function getInviteData(slug: string, isPreview = false) {
         .then(({ error }) => {
           if (error) console.error('Error updating link_open_count:', error);
         });
+
+      // Same open, counted against the phase that's live right now, so the comms
+      // dashboard can tell who has opened *this* phase (migration 034).
+      supabaseServer
+        .rpc('record_household_phase_open', { p_household_id: household.id, p_phase: phase.current_phase })
+        .then(({ error }) => {
+          if (error) console.error('Error recording phase open:', error);
+        });
     }
 
     const { data: guests, error: guestsError } = guestsRes;

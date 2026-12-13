@@ -127,7 +127,10 @@ export async function sendHouseholdEmail(
   phase: PhaseName,
   mode: SendMode = 'all',
   custom?: CustomEmailContent,
-  extraMergeValues?: Record<string, string>
+  extraMergeValues?: Record<string, string>,
+  // Optional: only email these guests (still subject to the usual email + comms_email
+  // checks). Used by the RSVP sends, where each guest gets the message for their own answer.
+  onlyGuestIds?: string[]
 ): Promise<SendResult> {
   const { data: household, error: householdError } = await supabaseServer
     .from('households')
@@ -146,6 +149,11 @@ export async function sendHouseholdEmail(
   }
 
   let guests = qualifyingGuests ?? [];
+
+  if (onlyGuestIds) {
+    const only = new Set(onlyGuestIds);
+    guests = guests.filter((g) => only.has(g.id));
+  }
 
   if (mode === 'not_yet_emailed') {
     const alreadyEmailedList = await getGuestsEmailedForPhase(householdId, phase);

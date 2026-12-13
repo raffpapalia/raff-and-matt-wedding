@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireAdminAuth } from '@/lib/adminAuth';
 import { supabase, supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
 import CommsClient from './CommsClient';
@@ -28,8 +29,12 @@ export type CommsSummaryRow = {
   emailStatus: CommsStatus;
   lastContacted: string | null;
   hasPendingRsvp: boolean;
-  // Whether anyone in the household has ever opened their invite link.
+  // Invite link opens while the viewed phase was live (household_phase_opens).
   linkOpened: boolean;
+  openCount: number;
+  lastOpenedAt: string | null;
+  // Backfilled from lifetime totals: the count is a minimum, not exact.
+  openCountIsEstimate: boolean;
   guests: CommsSummaryGuest[];
 };
 
@@ -51,25 +56,33 @@ function SummaryCard({ label, value, sub }: { label: string; value: string; sub?
   );
 }
 
-export default async function CommsPage() {
-  await requireAdminAuth();
+const PHASES: PhaseName[] = ['save_the_date', 'invitation', 'pre_wedding', 'thank_you'];
 
-  const [householdsRes, tagsRes, guestsRes, commsRes, unreadRes, emailEngagementRes, phaseRes, templatesRes, smsTemplatesRes] = await Promise.all([
-    supabase.from('households').select('id,name,slug,link_first_opened_at').order('created_at', { ascending: false }),
+function isPhase(value: unknown): value is PhaseName {
+  return typeof value === 'string' && (PHASES as string[]).includes(value);
+}
+
+export default async function CommsPage({ searchParams }: { searchParams?: Promise<{ phase?: string }> }) {
+  await requireAdminAuth();
+  const { phase: requestedPhase } = (await searchParams) ?? {};
+
+  const [householdsRes, tagsRes, guestsRes, commsRes, unreadRes, phaseRes, templatesRes, smsTemplatesRes, opensRes] = await Promise.all([
+    supabase.from('households').select('id,name,slug').order('created_at', { ascending: false }),
     supabase.from('guest_tags').select('household_id,tag'),
     supabase
       .from('guests')
       .select('id,household_id,first_name,last_name,mobile,email,comms_email,comms_sms,rsvp_status'),
+    // Outbound only (replies aren't "sent"), all phases; filtered to the viewed phase below.
     supabaseServer
       .from('communications')
-      .select('household_id,type,status,sent_at')
+      .select('household_id,type,status,sent_at,phase,opened_at')
+      .eq('direction', 'outbound')
       .order('sent_at', { ascending: false }),
     supabaseServer
       .from('communications')
       .select('id', { count: 'exact', head: true })
       .eq('direction', 'inbound')
       .is('read_at', null),
-    supabaseServer.from('communications').select('opened_at').eq('type', 'email').eq('direction', 'outbound'),
     getCurrentPhase(),
     supabaseServer
       .from('email_templates')
@@ -79,14 +92,26 @@ export default async function CommsPage() {
       .from('email_templates')
       .select('id, key, phase, body, trigger_type, is_active, updated_at')
       .eq('channel', 'sms'),
+    supabaseServer.from('household_phase_opens').select('household_id,phase,open_count,last_opened_at,count_is_estimate'),
   ]);
 
   const households = householdsRes.data ?? [];
   const tags = tagsRes.data ?? [];
   const guests = guestsRes.data ?? [];
-  const comms = commsRes.data ?? [];
   const unreadReplies = unreadRes.count ?? 0;
-  const emailEngagement = emailEngagementRes.data ?? [];
+
+  const currentPhase: PhaseName = (phaseRes.data?.current_phase as PhaseName) ?? 'save_the_date';
+  // The phase being looked at: ?phase= if valid, otherwise whatever is live.
+  const viewPhase: PhaseName = isPhase(requestedPhase) ? requestedPhase : currentPhase;
+
+  // Everything below (sent status, last contacted, tabs, sent today, failed,
+  // open rate, opens) is for the viewed phase only. Each send records the phase
+  // that was live when it went out.
+  const comms = (commsRes.data ?? []).filter((c) => c.phase === viewPhase);
+  const opensByHousehold = new Map(
+    (opensRes.data ?? []).filter((o) => o.phase === viewPhase).map((o) => [o.household_id, o])
+  );
+  const emailEngagement = comms.filter((c) => c.type === 'email' && c.status === 'sent');
   const openRatePct =
     emailEngagement.length > 0
       ? Math.round((emailEngagement.filter((r) => r.opened_at).length / emailEngagement.length) * 100)
@@ -94,7 +119,6 @@ export default async function CommsPage() {
   const emailTemplates = (templatesRes.data ?? []) as EmailTemplateRow[];
   const smsTemplates = (smsTemplatesRes.data ?? []) as SmsTemplateRow[];
 
-  const currentPhase: PhaseName = (phaseRes.data?.current_phase as PhaseName) ?? 'save_the_date';
   const primaryKey = PHASE_TEMPLATE_MAP[currentPhase];
   const primaryTemplate = emailTemplates.find((t) => t.key === primaryKey);
   const primaryTemplateActive = !!primaryTemplate?.is_active;
@@ -107,6 +131,9 @@ export default async function CommsPage() {
   const totalFailed = comms.filter((c) => c.status === 'failed').length;
   const smsReadyTotal = guests.filter((g: any) => g.comms_sms !== false).length;
   const emailReadyTotal = guests.filter((g: any) => g.comms_email !== false).length;
+
+  const sentHouseholds = new Set(comms.filter((c) => c.status === 'sent').map((c) => c.household_id)).size;
+  const openedHouseholds = households.filter((h) => (opensByHousehold.get(h.id)?.open_count ?? 0) > 0).length;
 
   const rows: CommsSummaryRow[] = households.map((household) => {
     const householdTags = tags.filter((t) => t.household_id === household.id).map((t) => t.tag);
@@ -139,7 +166,10 @@ export default async function CommsPage() {
       emailStatus: deriveStatus(emailComms),
       lastContacted,
       hasPendingRsvp,
-      linkOpened: !!(household as { link_first_opened_at?: string | null }).link_first_opened_at,
+      linkOpened: (opensByHousehold.get(household.id)?.open_count ?? 0) > 0,
+      openCount: opensByHousehold.get(household.id)?.open_count ?? 0,
+      lastOpenedAt: opensByHousehold.get(household.id)?.last_opened_at ?? null,
+      openCountIsEstimate: opensByHousehold.get(household.id)?.count_is_estimate ?? false,
       guests: householdGuests.map((g: any) => ({
         id: g.id,
         first_name: g.first_name,
@@ -189,7 +219,36 @@ export default async function CommsPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-admin-sand/20 bg-white px-6 py-4 text-sm text-admin-ink/70">
+      <div className="space-y-3 rounded-2xl border border-admin-sand/20 bg-white px-6 py-4 text-sm text-admin-ink/70">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show comms for phase">
+          <span className="mr-1 text-xs uppercase tracking-[0.25em] text-admin-ink/50">Showing</span>
+          {PHASES.map((p) => (
+            <Link
+              key={p}
+              href={p === currentPhase ? '/admin/comms' : `/admin/comms?phase=${p}`}
+              aria-current={p === viewPhase ? 'page' : undefined}
+              className={`rounded-full border px-4 py-1.5 text-sm transition ${
+                p === viewPhase
+                  ? 'border-admin-green bg-admin-green text-admin-bone'
+                  : 'border-admin-sand/40 bg-white text-admin-ink/75 hover:border-admin-green/40 hover:text-admin-green'
+              }`}
+            >
+              {PHASE_LABELS[p]}
+              {p === currentPhase ? ' (live)' : ''}
+            </Link>
+          ))}
+        </div>
+        {viewPhase !== currentPhase ? (
+          <p className="rounded-xl bg-admin-warning-bg px-4 py-3 text-admin-warning">
+            You&apos;re looking at the {PHASE_LABELS[viewPhase]} history: who was sent it and who opened it while it was
+            live. Sending still uses the live phase ({PHASE_LABELS[currentPhase]}), so &ldquo;Email unsent only&rdquo; is
+            off here.{' '}
+            <Link href="/admin/comms" className="underline">
+              Back to {PHASE_LABELS[currentPhase]}
+            </Link>
+          </p>
+        ) : null}
+        <p>
         Current phase: <span className="font-semibold text-admin-ink">{PHASE_LABELS[currentPhase]}</span>
         {primaryTemplateActive ? (
           <> — the Email button sends the &ldquo;{EMAIL_TEMPLATE_TITLES[primaryKey]}&rdquo; email.</>
@@ -204,16 +263,22 @@ export default async function CommsPage() {
             .
           </>
         )}
+        </p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-6 md:grid-cols-4 lg:grid-cols-7">
         <SummaryCard label="Total households" value={`${households.length}`} />
         <SummaryCard label="SMS-ready guests" value={`${smsReadyTotal}`} />
         <SummaryCard label="Email-ready guests" value={`${emailReadyTotal}`} />
         <SummaryCard
           label="Sent today"
           value={`${sentToday}`}
-          sub={totalFailed > 0 ? `${totalFailed} failed overall` : undefined}
+          sub={totalFailed > 0 ? `${totalFailed} failed this phase` : undefined}
+        />
+        <SummaryCard
+          label="Opened"
+          value={`${openedHouseholds}`}
+          sub={`of ${sentHouseholds} household${sentHouseholds === 1 ? '' : 's'} sent`}
         />
         <SummaryCard
           label="Unread replies"
@@ -228,6 +293,7 @@ export default async function CommsPage() {
         templates={emailTemplates}
         smsTemplates={smsTemplates}
         currentPhase={currentPhase}
+        viewPhase={viewPhase}
         defaultTemplateKey={primaryTemplateActive ? primaryKey : null}
         defaultSmsTemplateKey={smsPrimaryTemplateActive ? primaryKey : null}
       />

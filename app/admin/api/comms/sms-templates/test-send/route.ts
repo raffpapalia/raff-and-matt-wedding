@@ -8,6 +8,8 @@ const VALID_KEYS: SmsTemplate[] = [
   'invitation',
   'rsvp_reminder',
   'rsvp_confirmation',
+  'rsvp_declined',
+  'rsvp_updated',
   'pre_wedding',
   'thank_you',
   'link_recovery',

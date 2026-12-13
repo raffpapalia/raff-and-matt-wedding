@@ -10,6 +10,8 @@ const VALID_KEYS: EmailTemplateKey[] = [
   'invitation',
   'rsvp_reminder',
   'rsvp_confirmation',
+  'rsvp_declined',
+  'rsvp_updated',
   'pre_wedding',
   'thank_you',
   'link_recovery',
