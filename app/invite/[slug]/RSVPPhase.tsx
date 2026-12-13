@@ -42,6 +42,14 @@ interface PlusOneGuest {
   dietary_other: string;
 }
 
+// Limits the RSVP endpoint enforces too (app/api/rsvp/route.ts).
+const MESSAGE_MAX_WORDS = 3000;
+const MESSAGE_WARN_WORDS = 2500; // show the word count from here
+const NAME_MAX_CHARS = 80;
+const DIETARY_OTHER_MAX_CHARS = 200;
+const SHORT_TEXT_MAX_CHARS = 500;
+const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
 const DEFAULT_DIETARY_LABELS = ['Vegetarian', 'Vegan', 'Gluten free', 'Dairy free', 'Halal', 'Kosher', 'Other'];
 
 function buildDietaryOptions(labels: string[]) {
@@ -109,6 +117,7 @@ function SongQuestionInput({
         <input
           type="text"
           placeholder="Artist"
+          maxLength={200}
           value={parsed.artist}
           onChange={e => update('artist', e.target.value)}
           className="rv-field flex-1"
@@ -116,6 +125,7 @@ function SongQuestionInput({
         <input
           type="text"
           placeholder="Song title"
+          maxLength={200}
           value={parsed.song}
           onChange={e => update('song', e.target.value)}
           className="rv-field flex-1"
@@ -150,6 +160,10 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
   });
 
   const [plusOnes, setPlusOnes] = useState<PlusOneGuest[]>([]);
+  // Plus-ones added on an earlier RSVP come back as guests (is_plus_one) and
+  // count against the allowance, so updating can't add more than allowed.
+  const existingPlusOnes = guests.filter(g => g.is_plus_one).length;
+  const plusOnesRemaining = Math.max(0, household.plus_one_allowance - existingPlusOnes);
   const [submitted, setSubmitted] = useState(false);
   const [submittedCounts, setSubmittedCounts] = useState({ attending: 0, total: 0 });
   const [loading, setLoading] = useState(false);
@@ -250,6 +264,14 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
       return;
     }
 
+    const tooLong = visibleQuestions.find(
+      q => q.question_type === 'textarea' && wordCount(questionAnswers[q.id] ?? '') > MESSAGE_MAX_WORDS
+    );
+    if (tooLong) {
+      setError(`Please keep your message under ${MESSAGE_MAX_WORDS.toLocaleString('en-AU')} words.`);
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -278,7 +300,8 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          household_id: household.id,
+          // The invite code from this page: the server finds the household from it.
+          slug: household.slug,
           responses: allGuests,
           plus_ones: plusOnes.map(p => ({
             first_name: p.first_name,
@@ -292,8 +315,8 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
       });
 
       if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.details || 'Failed to submit RSVP');
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Something went wrong sending your RSVP. Please try again.');
       }
 
       // Calculate submission counts for confirmation screen
@@ -431,6 +454,7 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
                       <input
                         type="text"
                         placeholder="Please specify"
+                        maxLength={DIETARY_OTHER_MAX_CHARS}
                         value={formData[guest.id].dietary_other}
                         onChange={(e) => handleDietaryOtherChange(guest.id, e.target.value)}
                         className="rv-field"
@@ -444,10 +468,11 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
         ))}
 
         {/* Plus One Guests Section */}
-        {household.plus_one_allowance > 0 && (
+        {plusOnesRemaining > 0 && (
           <div className="rv-divider" style={{ marginBottom: 'clamp(24px, 4vw, 32px)' }}>
             <p style={{ fontFamily: 'var(--grotesque)', fontSize: '0.92rem', marginBottom: 18 }}>
-              You&apos;re welcome to bring {household.plus_one_allowance} additional guest{household.plus_one_allowance !== 1 ? 's' : ''}
+              {existingPlusOnes > 0 ? 'You can bring ' : 'You’re welcome to bring '}
+              {plusOnesRemaining} {existingPlusOnes > 0 ? 'more' : 'additional'} guest{plusOnesRemaining !== 1 ? 's' : ''}
             </p>
 
             {/* Existing Plus Ones */}
@@ -464,6 +489,7 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
                   <input
                     type="text"
                     placeholder="First name"
+                    maxLength={NAME_MAX_CHARS}
                     value={plusOne.first_name}
                     onChange={(e) => handlePlusOneChange(plusOne.id, 'first_name', e.target.value)}
                     className="rv-field rv-field-sm"
@@ -471,6 +497,7 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
                   <input
                     type="text"
                     placeholder="Last name"
+                    maxLength={NAME_MAX_CHARS}
                     value={plusOne.last_name}
                     onChange={(e) => handlePlusOneChange(plusOne.id, 'last_name', e.target.value)}
                     className="rv-field rv-field-sm"
@@ -536,6 +563,7 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
                           <input
                             type="text"
                             placeholder="Please specify"
+                            maxLength={DIETARY_OTHER_MAX_CHARS}
                             value={plusOne.dietary_other}
                             onChange={(e) => handlePlusOneChange(plusOne.id, 'dietary_other', e.target.value)}
                             className="rv-field rv-field-sm"
@@ -549,7 +577,7 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
             ))}
 
             {/* Add Plus One Button */}
-            {plusOnes.length < household.plus_one_allowance && (
+            {plusOnes.length < plusOnesRemaining && (
               <button type="button" onClick={addPlusOne} className="rv-add-link">
                 + Add another guest
               </button>
@@ -570,18 +598,33 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
                     value={questionAnswers[q.id] ?? ''}
                     onChange={e => setQuestionAnswer(q.id, e.target.value)}
                     className="rv-field"
+                    maxLength={SHORT_TEXT_MAX_CHARS}
                   />
                 )}
 
-                {q.question_type === 'textarea' && (
-                  <textarea
-                    rows={3}
-                    value={questionAnswers[q.id] ?? ''}
-                    onChange={e => setQuestionAnswer(q.id, e.target.value)}
-                    className="rv-field"
-                    style={{ resize: 'none' }}
-                  />
-                )}
+                {q.question_type === 'textarea' && (() => {
+                  const words = wordCount(questionAnswers[q.id] ?? '');
+                  return (
+                    <>
+                      <textarea
+                        rows={3}
+                        value={questionAnswers[q.id] ?? ''}
+                        onChange={e => setQuestionAnswer(q.id, e.target.value)}
+                        className="rv-field"
+                        style={{ resize: 'vertical' }}
+                      />
+                      {words >= MESSAGE_WARN_WORDS && (
+                        <p
+                          className={words > MESSAGE_MAX_WORDS ? 'rv-error' : 'rv-label'}
+                          style={{ marginTop: 8, marginBottom: 0 }}
+                          aria-live="polite"
+                        >
+                          {words.toLocaleString('en-AU')} / {MESSAGE_MAX_WORDS.toLocaleString('en-AU')} words
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {q.question_type === 'yes_no' && (
                   <div className="rv-pill-row">

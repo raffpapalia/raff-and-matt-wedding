@@ -49,6 +49,9 @@ export type Guest = {
   dietary_requirement: 'none' | 'vegetarian' | 'vegan' | 'gluten_free' | 'dairy_free' | 'halal' | 'kosher' | 'nut_allergy' | 'shellfish_allergy' | 'other';
   dietary_other: string | null;
   rsvp_status: 'pending' | 'attending' | 'declined';
+  // True for guests a household added themselves through the RSVP form
+  // (migration 037). Only these can be removed by an RSVP.
+  is_plus_one: boolean;
   email: string | null;
   mobile: string | null;
   comms_email: boolean;

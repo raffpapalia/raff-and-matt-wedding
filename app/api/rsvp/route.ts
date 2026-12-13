@@ -1,18 +1,109 @@
-import { supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
+import { supabaseServer, getCurrentPhase, getSettings, type PhaseName } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
 import { sendHouseholdEmail, type EmailTemplate } from '@/lib/email/sendEmail';
 import { sendHouseholdSms, type SmsTemplate } from '@/lib/sms/sendSms';
 
-// Reuses the exact per-guest preference logic the "Both" send button uses
-// (sendHouseholdEmail / sendHouseholdSms, mode 'all') — each engine independently
-// sends to guests where (contact value exists AND that channel's toggle is on).
-// Failures here must never surface to the RSVP submitter, so this is always
-// called after the save has succeeded and wrapped in try/catch by the caller.
+// Guest RSVP endpoint (public, called by the RSVP form on /invite/[slug]).
 //
+// It trusts nothing in the request (security step 3, migration 037):
+// - The household comes from the invite code (`slug`) the form sends, never from
+//   an id in the body. Every guest id must belong to that household.
+// - Every invited guest must be answered Yes or No. Invited guests are never
+//   deleted; only plus-ones the household added themselves (is_plus_one) can be.
+// - The plus-one allowance, the RSVP deadline, answer types and lengths are
+//   enforced here, not just in the form.
+// - Confirmation emails/SMS are capped at MAX_MESSAGE_SENDS_PER_DAY per household.
+// - Error replies are plain guest-facing messages, with no database details.
+
+const MAX_MESSAGE_SENDS_PER_DAY = 10;
+const MESSAGE_MAX_WORDS = 3000;
+const MESSAGE_MAX_CHARS = 30000; // backstop for text with few spaces
+const SHORT_TEXT_MAX_CHARS = 500;
+const NAME_MAX_CHARS = 80;
+const DIETARY_OTHER_MAX_CHARS = 200;
+
+type RsvpStatus = 'attending' | 'declined';
+
+class RsvpError extends Error {
+  constructor(message: string, readonly status = 400) {
+    super(message);
+  }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const asString = (v: unknown) => (typeof v === 'string' ? v : '');
+const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
+function parseStatus(v: unknown): RsvpStatus {
+  if (v === 'attending' || v === 'declined') return v;
+  throw new RsvpError('Please choose Yes or No for everyone before sending.');
+}
+
+// Dietary values are short slugs ("vegetarian", "gluten_free", "other", …). The
+// options are editable in admin and admins can set others, so check the shape
+// rather than a fixed list.
+function parseDietary(requirement: unknown, other: unknown) {
+  const value = asString(requirement) || 'none';
+  if (!/^[a-z0-9_]{1,40}$/.test(value)) throw new RsvpError('Please choose a dietary option from the list.');
+  const otherText = asString(other).trim();
+  if (otherText.length > DIETARY_OTHER_MAX_CHARS) {
+    throw new RsvpError(`Please keep dietary details under ${DIETARY_OTHER_MAX_CHARS} characters.`);
+  }
+  return { dietary_requirement: value, dietary_other: value === 'other' && otherText ? otherText : null };
+}
+
+function melbourneToday(): string {
+  // en-CA formats as YYYY-MM-DD, matching settings.rsvp_cutoff_date.
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date());
+}
+
+// Checks one custom-question answer against its question. Returns the cleaned
+// answer, or null to skip it (blank).
+function validateAnswer(
+  question: { question_type: string; options: string[] | null },
+  raw: string
+): string | null {
+  const text = raw.trim();
+  if (!text) return null;
+  switch (question.question_type) {
+    case 'textarea':
+      if (text.length > MESSAGE_MAX_CHARS || wordCount(text) > MESSAGE_MAX_WORDS) {
+        throw new RsvpError(`Please keep your message under ${MESSAGE_MAX_WORDS.toLocaleString('en-AU')} words.`);
+      }
+      return text;
+    case 'yes_no':
+      if (text !== 'yes' && text !== 'no') throw new RsvpError('Please answer Yes or No.');
+      return text;
+    case 'dropdown':
+      if (!(question.options ?? []).includes(text)) throw new RsvpError('Please choose one of the options listed.');
+      return text;
+    case 'song': {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new RsvpError('Please enter an artist and song title.');
+      }
+      if (!isRecord(parsed)) throw new RsvpError('Please enter an artist and song title.');
+      const artist = asString(parsed.artist).trim().slice(0, 200);
+      const song = asString(parsed.song).trim().slice(0, 200);
+      if (!artist && !song) return null;
+      return JSON.stringify({ artist, song });
+    }
+    default:
+      if (text.length > SHORT_TEXT_MAX_CHARS) {
+        throw new RsvpError(`Please keep answers under ${SHORT_TEXT_MAX_CHARS} characters.`);
+      }
+      return text;
+  }
+}
+
 // First RSVP: each guest gets the message for their own answer, so a split
 // household is handled per person — "attending" guests get rsvp_confirmation
 // ("You're coming!"), "declined" guests get rsvp_declined. Re-submissions send
 // the neutral rsvp_updated to everyone eligible, whatever they answered.
+// Reuses the per-guest preference logic the "Both" send button uses: each engine
+// sends to guests with that contact on file and that channel's toggle on.
 async function sendRsvpConfirmationToHousehold(householdId: string, isFirstSubmission: boolean) {
   const { data: phaseRow } = await getCurrentPhase();
   const phase = (phaseRow?.current_phase as PhaseName | undefined) ?? 'invitation';
@@ -39,7 +130,6 @@ async function sendRsvpConfirmationToHousehold(householdId: string, isFirstSubmi
     return;
   }
 
-  // Read back the statuses this submission just saved.
   const { data: savedGuests } = await supabaseServer
     .from('guests')
     .select('id, rsvp_status')
@@ -56,178 +146,207 @@ async function sendRsvpConfirmationToHousehold(householdId: string, isFirstSubmi
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { household_id, responses, plus_ones, custom_answers } = body;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      throw new RsvpError('Something went wrong sending your RSVP. Please try again.');
+    }
+    if (!isRecord(body)) throw new RsvpError('Something went wrong sending your RSVP. Please try again.');
 
-    if (!household_id || !responses || !Array.isArray(responses)) {
-      console.error('[RSVP API] Validation failed - missing required fields');
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
+    // ── Household, from the invite code ──
+    const slug = asString(body.slug).trim();
+    if (!slug || slug.length > 100) {
+      throw new RsvpError('We couldn’t find your invitation. Please reopen it from your message.', 404);
+    }
+    const { data: household } = await supabaseServer
+      .from('households')
+      .select('id, plus_one_allowance')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (!household) {
+      throw new RsvpError('This invitation link has changed. Please reopen it from your message and try again.', 404);
+    }
+
+    // ── Deadline (end of the cutoff day, Melbourne time) ──
+    const settings = await getSettings();
+    if (settings.rsvp_cutoff_date && melbourneToday() > settings.rsvp_cutoff_date) {
+      throw new RsvpError('RSVPs are now closed. Please contact Matt & Raff directly.', 403);
+    }
+
+    const { data: householdGuests, error: guestsError } = await supabaseServer
+      .from('guests')
+      .select('id, is_plus_one, rsvp_status')
+      .eq('household_id', household.id);
+    if (guestsError || !householdGuests) throw new Error(`load guests: ${guestsError?.message}`);
+    const guestById = new Map(householdGuests.map((g) => [g.id, g]));
+
+    // ── Responses: one per guest, all from this household ──
+    const rawResponses = Array.isArray(body.responses) ? body.responses : [];
+    if (rawResponses.length === 0 || rawResponses.length > 50) {
+      throw new RsvpError('Something went wrong sending your RSVP. Please try again.');
+    }
+    const seen = new Set<string>();
+    const responses = rawResponses.map((r) => {
+      if (!isRecord(r)) throw new RsvpError('Something went wrong sending your RSVP. Please try again.');
+      const guestId = asString(r.guest_id);
+      if (!guestById.has(guestId) || seen.has(guestId)) {
+        throw new RsvpError('Your invitation has changed since you opened it. Please reload the page and try again.');
+      }
+      seen.add(guestId);
+      return {
+        guest_id: guestId,
+        rsvp_status: parseStatus(r.rsvp_status),
+        ...parseDietary(r.dietary_requirement, r.dietary_other),
+      };
+    });
+    const missingInvited = householdGuests.some((g) => !g.is_plus_one && !seen.has(g.id));
+    if (missingInvited) {
+      throw new RsvpError('Your invitation has changed since you opened it. Please reload the page and try again.');
+    }
+
+    // ── New plus-ones, within the allowance ──
+    const rawPlusOnes = Array.isArray(body.plus_ones) ? body.plus_ones : [];
+    if (rawPlusOnes.length > 10) throw new RsvpError('Too many additional guests.');
+    const newPlusOnes = rawPlusOnes
+      .filter((p): p is Record<string, unknown> => isRecord(p) && asString(p.first_name).trim().length > 0)
+      .map((p) => {
+        const first = asString(p.first_name).trim();
+        const last = asString(p.last_name).trim();
+        if (first.length > NAME_MAX_CHARS || last.length > NAME_MAX_CHARS) {
+          throw new RsvpError(`Please keep names under ${NAME_MAX_CHARS} characters.`);
+        }
+        return {
+          household_id: household.id,
+          first_name: first,
+          last_name: last,
+          rsvp_status: parseStatus(p.rsvp_status),
+          ...parseDietary(p.dietary_requirement, p.dietary_other),
+          is_child: false,
+          is_plus_one: true,
+        };
+      });
+    const keptPlusOnes = householdGuests.filter((g) => g.is_plus_one && seen.has(g.id)).length;
+    const allowance = household.plus_one_allowance ?? 0;
+    if (keptPlusOnes + newPlusOnes.length > allowance) {
+      throw new RsvpError(
+        allowance === 0
+          ? 'This invitation doesn’t include additional guests.'
+          : `This invitation includes up to ${allowance} additional guest${allowance === 1 ? '' : 's'}.`
       );
     }
 
-    // Snapshot household RSVP state BEFORE this submission's updates land, so we can
-    // tell a first-ever RSVP (every guest still 'pending') from a re-submission (at
-    // least one guest already attending/declined). This is household-level, not
-    // per-submitting-guest, since the RSVP form is a household flow and we can't know
-    // which individual actually submitted it.
-    const { data: priorGuests } = await supabaseServer
-      .from('guests')
-      .select('rsvp_status')
-      .eq('household_id', household_id);
+    // ── Custom answers: only for active questions, checked by type ──
+    const rawAnswers = Array.isArray(body.custom_answers) ? body.custom_answers : [];
+    if (rawAnswers.length > 50) throw new RsvpError('Something went wrong sending your RSVP. Please try again.');
+    const { data: questions } = await supabaseServer
+      .from('custom_questions')
+      .select('id, question_type, options')
+      .eq('is_active', true);
+    const questionById = new Map((questions ?? []).map((q) => [q.id, q]));
+    const answers: Array<{ question_id: string; answer_text: string }> = [];
+    for (const a of rawAnswers) {
+      if (!isRecord(a)) continue;
+      const question = questionById.get(asString(a.question_id));
+      if (!question) continue; // deactivated since the page loaded: ignore
+      const cleaned = validateAnswer(question, asString(a.answer_text));
+      if (cleaned) answers.push({ question_id: question.id, answer_text: cleaned });
+    }
 
-    const isFirstSubmission = !(priorGuests ?? []).some(
+    // Everything checked. Snapshot first-vs-repeat before writing: a first RSVP is
+    // one where nobody in the household has answered yet.
+    const isFirstSubmission = !householdGuests.some(
       (g) => g.rsvp_status === 'attending' || g.rsvp_status === 'declined'
     );
 
-    // Update each guest's RSVP status and dietary requirements
-    const updates = responses.map((response: any) => {
-      return supabaseServer
+    // ── Writes ──
+    for (const r of responses) {
+      const { error } = await supabaseServer
         .from('guests')
         .update({
-          rsvp_status: response.rsvp_status,
-          dietary_requirement: response.dietary_requirement,
-          dietary_other: response.dietary_other,
+          rsvp_status: r.rsvp_status,
+          dietary_requirement: r.dietary_requirement,
+          dietary_other: r.dietary_other,
         })
-        .eq('id', response.guest_id);
-    });
-
-    const results = await Promise.all(updates);
-
-    // Check for errors
-    for (let i = 0; i < results.length; i++) {
-      const result = results[i];
-      if (result.error) {
-        console.error('[RSVP API] Guest update failed:', {
-          guestIndex: i,
-          guestId: responses[i]?.guest_id,
-          error: result.error,
-          errorMessage: result.error.message,
-          errorCode: result.error.code,
-          errorDetails: result.error.details,
-        });
-        return NextResponse.json(
-          {
-            error: 'Failed to save RSVP',
-            details: result.error.message,
-            code: result.error.code,
-          },
-          { status: 500 }
-        );
-      }
+        .eq('id', r.guest_id)
+        .eq('household_id', household.id);
+      if (error) throw new Error(`update guest: ${error.message}`);
     }
 
-    // Handle plus ones: delete any previously-created plus-one guests, then re-insert.
-    // This makes re-submissions idempotent — clicking "update RSVP" won't duplicate records.
-    const originalGuestIds = responses.map((r: any) => r.guest_id);
-
-    if (originalGuestIds.length > 0) {
-      const { error: deleteError } = await supabaseServer
+    // Plus-ones the household previously added but left out this time are removed.
+    // Invited guests are never touched here.
+    const droppedPlusOneIds = householdGuests.filter((g) => g.is_plus_one && !seen.has(g.id)).map((g) => g.id);
+    if (droppedPlusOneIds.length > 0) {
+      const { error } = await supabaseServer
         .from('guests')
         .delete()
-        .eq('household_id', household_id)
-        .not('id', 'in', `(${originalGuestIds.join(',')})`);
-
-      if (deleteError) {
-        console.error('[RSVP API] Plus-one delete failed:', deleteError);
-        return NextResponse.json(
-          { error: 'Failed to update plus-one guests', details: deleteError.message },
-          { status: 500 }
-        );
-      }
+        .eq('household_id', household.id)
+        .eq('is_plus_one', true)
+        .in('id', droppedPlusOneIds);
+      if (error) throw new Error(`remove plus-ones: ${error.message}`);
     }
 
-    if (Array.isArray(plus_ones) && plus_ones.length > 0) {
-      const plusOneRecords = plus_ones
-        .filter((p: any) => p.first_name?.trim())
-        .map((p: any) => ({
-          household_id,
-          first_name: p.first_name.trim(),
-          last_name: (p.last_name || '').trim(),
-          rsvp_status: p.rsvp_status,
-          dietary_requirement: p.dietary_requirement || 'none',
-          dietary_other: p.dietary_other || null,
-          is_child: false,
-        }));
-
-      if (plusOneRecords.length > 0) {
-        const { error: insertError } = await supabaseServer
-          .from('guests')
-          .insert(plusOneRecords);
-
-        if (insertError) {
-          console.error('[RSVP API] Plus-one insert failed:', insertError);
-          return NextResponse.json(
-            { error: 'Failed to save plus-one guests', details: insertError.message },
-            { status: 500 }
-          );
-        }
-      }
+    if (newPlusOnes.length > 0) {
+      const { error } = await supabaseServer.from('guests').insert(newPlusOnes);
+      if (error) throw new Error(`add plus-ones: ${error.message}`);
     }
 
-    // Handle custom answers — attribute to first attending guest, or first guest overall
-    if (Array.isArray(custom_answers) && custom_answers.length > 0 && originalGuestIds.length > 0) {
+    // Answers belong to the household as a whole; stored against the first
+    // attending guest (or the first guest). Each submission replaces them, since
+    // the form always sends its full current state: answers cleared or hidden
+    // (e.g. after changing to "No") don't linger from an earlier reply.
+    const { error: deleteError } = await supabaseServer
+      .from('custom_answers')
+      .delete()
+      .in('guest_id', householdGuests.map((g) => g.id));
+    if (deleteError) throw new Error(`replace answers: ${deleteError.message}`);
+    if (answers.length > 0) {
       const attributionGuestId =
-        responses.find((r: any) => r.rsvp_status === 'attending')?.guest_id ??
-        responses[0]?.guest_id;
-
-      if (attributionGuestId) {
-        // Delete all existing answers for any original guest (idempotent re-submissions)
-        const { error: answerDeleteError } = await supabaseServer
-          .from('custom_answers')
-          .delete()
-          .in('guest_id', originalGuestIds);
-
-        if (answerDeleteError) {
-          console.error('[RSVP API] Custom answer delete failed:', answerDeleteError);
-          return NextResponse.json(
-            { error: 'Failed to update custom answers', details: answerDeleteError.message },
-            { status: 500 }
-          );
-        }
-
-        const answersToInsert = custom_answers
-          .filter((a: any) => a.question_id && a.answer_text?.trim())
-          .map((a: any) => ({
-            guest_id: attributionGuestId,
-            question_id: a.question_id,
-            answer_text: a.answer_text.trim(),
-          }));
-
-        if (answersToInsert.length > 0) {
-          const { error: answerInsertError } = await supabaseServer
-            .from('custom_answers')
-            .insert(answersToInsert);
-
-          if (answerInsertError) {
-            console.error('[RSVP API] Custom answer insert failed:', answerInsertError);
-            return NextResponse.json(
-              { error: 'Failed to save custom answers', details: answerInsertError.message },
-              { status: 500 }
-            );
-          }
-        }
-      }
+        responses.find((r) => r.rsvp_status === 'attending')?.guest_id ?? responses[0].guest_id;
+      const { error: insertError } = await supabaseServer
+        .from('custom_answers')
+        .insert(answers.map((a) => ({ ...a, guest_id: attributionGuestId })));
+      if (insertError) throw new Error(`save answers: ${insertError.message}`);
     }
 
-    // Confirmation send happens after the save has fully succeeded, and must never
-    // fail or block the RSVP response — errors are logged, never surfaced.
+    // ── Confirmation messages, capped per household per day ──
+    // Sent after the save has fully succeeded; failures are logged, never shown.
     try {
-      await sendRsvpConfirmationToHousehold(household_id, isFirstSubmission);
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { count: sentToday } = await supabaseServer
+        .from('rsvp_submissions')
+        .select('id', { count: 'exact', head: true })
+        .eq('household_id', household.id)
+        .eq('messages_sent', true)
+        .gte('submitted_at', since);
+      const withinCap = (sentToday ?? 0) < MAX_MESSAGE_SENDS_PER_DAY;
+
+      const { data: submission } = await supabaseServer
+        .from('rsvp_submissions')
+        .insert({ household_id: household.id, is_first_submission: isFirstSubmission, messages_sent: withinCap })
+        .select('id')
+        .single();
+
+      if (withinCap) {
+        await sendRsvpConfirmationToHousehold(household.id, isFirstSubmission);
+      } else {
+        console.warn('[RSVP API] Daily message cap reached; saved without sending', {
+          household: household.id,
+          submission: submission?.id,
+        });
+      }
     } catch (err) {
       console.error('[RSVP API] Confirmation send failed:', err);
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('[RSVP API] Unexpected error:', {
-      error: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
-      timestamp: new Date().toISOString(),
-    });
+    if (error instanceof RsvpError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error('[RSVP API] Unexpected error:', error instanceof Error ? error.message : String(error));
     return NextResponse.json(
-      { error: 'Internal server error', details: error instanceof Error ? error.message : 'Unknown error' },
+      { error: 'Something went wrong saving your RSVP. Please try again in a moment.' },
       { status: 500 }
     );
   }
