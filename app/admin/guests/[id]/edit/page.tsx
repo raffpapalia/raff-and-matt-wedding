@@ -1,4 +1,5 @@
 import { supabaseServer } from '@/lib/supabase';
+import { requireAdminAuth } from '@/lib/adminAuth';
 import { getShortLink } from '@/lib/shortLink';
 import EditHouseholdForm from './EditHouseholdForm';
 
@@ -95,6 +96,8 @@ async function getGiftsReceived(householdId: string): Promise<GiftReceived[]> {
 }
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  // Must run before any data is read: this page uses the service-role client.
+  await requireAdminAuth();
   const { id } = await params;
   const { data: household } = await supabaseServer.from('households').select('*').eq('id', id).single();
   const { data: tags } = await supabaseServer.from('guest_tags').select('tag').eq('household_id', id);
