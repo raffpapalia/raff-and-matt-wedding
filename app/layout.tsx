@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 // Self-hosted — see app/fonts/. Swapped from next/font/google because the
@@ -40,7 +41,10 @@ export default function RootLayout({
       lang="en"
       className={`${cinzel.variable} ${dmSans.variable} antialiased`}
     >
-      <body>{children}</body>
+      <body>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
