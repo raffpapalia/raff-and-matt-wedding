@@ -577,6 +577,23 @@
 .mr-v4 .mr-reg-tag button:hover {
   color: var(--persimmon);
 }
+/* "From" section: a small prompt above each of the two inputs, and an Add
+   button that sizes to its label so the name field keeps most of the row. */
+.mr-v4 .mr-reg-from-prompt {
+  display: block;
+  margin: 0 0 8px;
+}
+.mr-v4 .mr-reg-from-block + .mr-reg-from-block {
+  margin-top: 18px;
+}
+.mr-v4 .mr-reg-from-block .mr-reg-custom .mr-reg-field {
+  flex: 1;
+  min-width: 0;
+}
+.mr-v4 .mr-reg-from-block .mr-reg-custom .mr-reg-btn {
+  flex: none;
+  width: auto;
+}
 .mr-v4 .mr-reg-results {
   list-style: none;
   margin: 8px 0 0;

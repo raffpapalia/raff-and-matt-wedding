@@ -9,7 +9,7 @@ import { resolveHouseholdRefs } from './beneficiaryRef';
 // reference code).
 
 export type IncomingSelection = { type: 'fund' | 'item'; id: string; amount?: number };
-// householdRef is the opaque HMAC handed out by /api/registry/household-search,
+// householdRef is the opaque HMAC handed out by /api/registry/guest-search,
 // never a raw households.id — see lib/registry/beneficiaryRef.ts.
 export type IncomingBeneficiary = { householdRef?: string; freetextName?: string };
 

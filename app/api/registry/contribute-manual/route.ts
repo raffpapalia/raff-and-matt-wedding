@@ -21,6 +21,10 @@ type ManualBody = {
   selections?: IncomingSelection[];
   beneficiaries?: IncomingBeneficiary[];
   message?: string;
+  // true = show the guest the bank details without recording anything, so they
+  // can still back out and pay by card. The order is only created on the
+  // follow-up call without this flag, once they confirm.
+  preview?: boolean;
 };
 
 export async function POST(request: NextRequest) {
@@ -34,7 +38,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
   }
 
-  const { slug, selections, beneficiaries, message } = body;
+  const { slug, selections, beneficiaries, message, preview } = body;
 
   if (!slug) {
     return NextResponse.json({ message: 'Missing slug' }, { status: 400 });
@@ -77,6 +81,21 @@ export async function POST(request: NextRequest) {
   // since it identifies the giver rather than one specific order.
   const referenceCode = household.slug.toUpperCase();
 
+  const details = {
+    payid: settings.registry_payid,
+    payidName: settings.registry_payid_name,
+    instructions: settings.registry_payid_instructions,
+    bankBsb: settings.registry_bank_bsb,
+    bankAccountNumber: settings.registry_bank_account_number,
+    bankAccountName: settings.registry_bank_account_name,
+    referenceCode,
+    total: validation.total,
+  };
+
+  if (preview === true) {
+    return NextResponse.json(details);
+  }
+
   const created = await createOrder({
     submittingHouseholdId: household.id,
     paymentMethod: 'payid_manual',
@@ -92,14 +111,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Failed to create your gift order.' }, { status: 500 });
   }
 
-  return NextResponse.json({
-    payid: settings.registry_payid,
-    payidName: settings.registry_payid_name,
-    instructions: settings.registry_payid_instructions,
-    bankBsb: settings.registry_bank_bsb,
-    bankAccountNumber: settings.registry_bank_account_number,
-    bankAccountName: settings.registry_bank_account_name,
-    referenceCode,
-    total: validation.total,
-  });
+  return NextResponse.json(details);
 }

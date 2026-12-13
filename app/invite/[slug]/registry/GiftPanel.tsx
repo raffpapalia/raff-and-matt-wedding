@@ -5,9 +5,16 @@ import { formatAud, selectionKey, type Selection } from './RegistryClient';
 
 // "Who's this from?" — everything between picking gifts and paying for them.
 // Nothing here charges anyone; the two buttons at the bottom are the only
-// points where money is involved, and each states plainly what it will do.
+// points where money is involved.
+//
+// Bank transfer is two steps: the first shows the account details without
+// recording anything (so a guest can go Back and pay by card instead), and
+// only "Confirm" creates the order.
 
-type HouseholdTag = { ref: string; name: string };
+// A guest found by the search. `ref` identifies their household (gifts are
+// recorded per household); `name` is the guest's own name, which is what the
+// person searching recognises.
+type GuestTag = { ref: string; name: string };
 type InvalidSelection = { type: 'fund' | 'item'; id: string; name: string | null; reason: string };
 type PayidResult = {
   payid: string;
@@ -49,16 +56,18 @@ export default function GiftPanel({
 }) {
   // The submitting household is pre-added but removable — someone paying purely
   // on behalf of their parents shouldn't have their own name on the gift.
-  const [tags, setTags] = useState<HouseholdTag[]>([{ ref: householdRef, name: householdName }]);
+  const [tags, setTags] = useState<GuestTag[]>([{ ref: householdRef, name: householdName }]);
   const [freetextNames, setFreetextNames] = useState<string[]>([]);
   const [freetextInput, setFreetextInput] = useState('');
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<HouseholdTag[]>([]);
+  const [results, setResults] = useState<GuestTag[]>([]);
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState<'card' | 'payid' | null>(null);
+  const [busy, setBusy] = useState<'card' | 'payid' | 'confirm' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState<InvalidSelection[] | null>(null);
+  // Bank details being shown, before (confirmed=false) or after the order exists.
   const [payid, setPayid] = useState<PayidResult | null>(null);
+  const [transferConfirmed, setTransferConfirmed] = useState(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -79,7 +88,7 @@ export default function GiftPanel({
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/registry/household-search?q=${encodeURIComponent(trimmedQuery)}`, {
+        const res = await fetch(`/api/registry/guest-search?q=${encodeURIComponent(trimmedQuery)}`, {
           signal: controller.signal,
         });
         if (!res.ok) return;
@@ -97,12 +106,14 @@ export default function GiftPanel({
 
   // Derived rather than cleared in the effect: below the minimum length there is
   // nothing to show, and stale matches from a longer query must not linger.
+  // Guests whose household is already tagged are hidden — the gift is already
+  // recorded as from them.
   const visibleResults =
     trimmedQuery.length < 2 ? [] : results.filter(r => !tags.some(t => t.ref === r.ref));
 
   const total = selections.reduce((sum, s) => sum + s.amount, 0);
 
-  function addTag(tag: HouseholdTag) {
+  function addTag(tag: GuestTag) {
     setTags(prev => (prev.some(t => t.ref === tag.ref) ? prev : [...prev, tag]));
     setQuery('');
     setResults([]);
@@ -164,7 +175,8 @@ export default function GiftPanel({
     }
   }
 
-  async function payByTransfer() {
+  // Step 1: fetch the bank details to show. Records nothing.
+  async function showTransferDetails() {
     setBusy('payid');
     setError(null);
     setUnavailable(null);
@@ -172,7 +184,7 @@ export default function GiftPanel({
       const res = await fetch('/api/registry/contribute-manual', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildBody()),
+        body: JSON.stringify({ ...buildBody(), preview: true }),
       });
       const data = await res.json().catch(() => ({}));
       if (handleConflict(res.status, data)) return;
@@ -181,27 +193,67 @@ export default function GiftPanel({
         return;
       }
       setPayid(data as PayidResult);
+      setTransferConfirmed(false);
+    } catch {
+      setError('Could not load the bank details. Please check your connection and try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // Step 2: the guest confirmed — now the order is created.
+  async function confirmTransfer() {
+    setBusy('confirm');
+    setError(null);
+    try {
+      const res = await fetch('/api/registry/contribute-manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildBody()),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (handleConflict(res.status, data)) {
+        // Back to the form, where the "some gifts changed" notice is shown.
+        setPayid(null);
+        return;
+      }
+      if (!res.ok) {
+        setError(data.message || 'Something went wrong. Please try again.');
+        return;
+      }
+      setPayid(data as PayidResult);
+      setTransferConfirmed(true);
       // The order already exists in the database the moment this call
       // succeeds — clear the tray now rather than waiting for "Done", so a
       // guest who closes the tab instead of dismissing the panel doesn't come
       // back to a stale cart and risk placing a second order for the same gift.
       onDropSelections(selections.map(s => selectionKey(s.type, s.id)));
     } catch {
-      setError('Could not set up the transfer. Please check your connection and try again.');
+      setError('Could not record the transfer. Please check your connection and try again.');
     } finally {
       setBusy(null);
     }
   }
 
-  // ── Confirmed bank-transfer view: the reference code is the only thing
-  // standing between this gift and an unmatched line in the couple's bank feed,
-  // so it gets the whole panel rather than a toast. ──
+  function backFromTransfer() {
+    setPayid(null);
+    setError(null);
+  }
+
+  // ── Bank-transfer view: the reference code is the only thing standing
+  // between this gift and an unmatched line in the couple's bank feed, so it
+  // gets the whole panel rather than a toast. Shown first unconfirmed (with
+  // Confirm / Back), then again as the thank-you once the order exists. ──
   if (payid) {
     return (
       <div className="mr-reg-overlay" role="dialog" aria-modal="true" aria-label="Bank transfer details">
         <div className="mr-reg-panel" ref={panelRef}>
-          <h2>Thank you!</h2>
-          <p className="mr-reg-desc">Transfer {formatAud(payid.total)} using the details below.</p>
+          <h2>{transferConfirmed ? 'Thank you!' : 'Bank transfer'}</h2>
+          <p className="mr-reg-desc">
+            {transferConfirmed
+              ? `Transfer ${formatAud(payid.total)} using the details below.`
+              : `Here's where to send ${formatAud(payid.total)}. Confirm below and we'll keep an eye out for it.`}
+          </p>
 
           {payid.payid && (
             <div className="mr-reg-section">
@@ -246,9 +298,31 @@ export default function GiftPanel({
           </div>
 
           <div className="mr-reg-section">
-            <button type="button" className="mr-reg-btn" onClick={onClose}>
-              Done
-            </button>
+            {transferConfirmed ? (
+              <button type="button" className="mr-reg-btn" onClick={onClose}>
+                Done
+              </button>
+            ) : (
+              <>
+                {error && (
+                  <div className="mr-reg-notice" style={{ marginBottom: 12 }}>
+                    {error}
+                  </div>
+                )}
+                <button type="button" className="mr-reg-btn" onClick={confirmTransfer} disabled={busy !== null}>
+                  {busy === 'confirm' ? 'Confirming…' : 'Confirm bank transfer'}
+                </button>
+                <button
+                  type="button"
+                  className="mr-reg-btn mr-reg-btn-ghost"
+                  style={{ marginTop: 12 }}
+                  onClick={backFromTransfer}
+                  disabled={busy !== null}
+                >
+                  Back
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -270,7 +344,7 @@ export default function GiftPanel({
       <div className="mr-reg-panel" ref={panelRef}>
         <h2>Who&apos;s this from?</h2>
         <p className="mr-reg-desc">
-          So we know who to thank. You can add other households, or anyone who isn&apos;t on the guest list.
+          So we know who to thank. You can add other guests, or anyone who isn&apos;t on the guest list.
         </p>
 
         {/* ── Review ── */}
@@ -353,44 +427,56 @@ export default function GiftPanel({
             </div>
           )}
 
-          <input
-            className="mr-reg-field"
-            type="text"
-            placeholder="Search for another household…"
-            aria-label="Search for another household"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
-          {visibleResults.length > 0 && (
-            <ul className="mr-reg-results">
-              {visibleResults.map(r => (
-                <li key={r.ref}>
-                  <button type="button" onClick={() => addTag(r)}>
-                    {r.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="mr-reg-custom" style={{ marginTop: 14 }}>
+          <div className="mr-reg-from-block">
+            <label className="mr-reg-desc mr-reg-from-prompt" htmlFor="mr-reg-guest-search">
+              Another guest at the wedding
+            </label>
             <input
+              id="mr-reg-guest-search"
               className="mr-reg-field"
               type="text"
-              placeholder="Someone else — type their name"
-              aria-label="Add someone who isn't on the guest list"
-              value={freetextInput}
-              onChange={e => setFreetextInput(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addFreetext();
-                }
-              }}
+              placeholder="Search for another guest…"
+              autoComplete="off"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
             />
-            <button type="button" className="mr-reg-btn mr-reg-btn-ghost" onClick={addFreetext}>
-              Add
-            </button>
+            {visibleResults.length > 0 && (
+              <ul className="mr-reg-results">
+                {visibleResults.map(r => (
+                  <li key={`${r.ref}:${r.name}`}>
+                    <button type="button" onClick={() => addTag(r)}>
+                      {r.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="mr-reg-from-block">
+            <label className="mr-reg-desc mr-reg-from-prompt" htmlFor="mr-reg-freetext">
+              Someone who isn&apos;t on the guest list
+            </label>
+            <div className="mr-reg-custom">
+              <input
+                id="mr-reg-freetext"
+                className="mr-reg-field"
+                type="text"
+                placeholder="Their name"
+                autoComplete="off"
+                value={freetextInput}
+                onChange={e => setFreetextInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addFreetext();
+                  }
+                }}
+              />
+              <button type="button" className="mr-reg-btn mr-reg-btn-ghost" onClick={addFreetext}>
+                Add
+              </button>
+            </div>
           </div>
         </div>
 
@@ -421,34 +507,25 @@ export default function GiftPanel({
           )}
 
           {bankTransferConfigured && (
-            <>
-              <button
-                type="button"
-                className="mr-reg-btn"
-                onClick={payByTransfer}
-                disabled={!hasSelections || busy !== null}
-              >
-                {busy === 'payid' ? 'Setting up…' : `Bank transfer — ${formatAud(total)}, no fees`}
-              </button>
-              <p className="mr-reg-desc" style={{ textAlign: 'center', marginTop: 8 }}>
-                Our preferred way to receive a gift — we&apos;ll show you the details and a reference code to
-                quote
-              </p>
-            </>
+            <button
+              type="button"
+              className="mr-reg-btn"
+              onClick={showTransferDetails}
+              disabled={!hasSelections || busy !== null}
+            >
+              {busy === 'payid' ? 'Loading…' : `Bank transfer — ${formatAud(total)}`}
+            </button>
           )}
 
           <button
             type="button"
             className={`mr-reg-btn${bankTransferConfigured ? ' mr-reg-btn-ghost' : ''}`}
-            style={bankTransferConfigured ? { marginTop: 16 } : undefined}
+            style={bankTransferConfigured ? { marginTop: 12 } : undefined}
             onClick={payByCard}
             disabled={!hasSelections || busy !== null}
           >
             {busy === 'card' ? 'Taking you to checkout…' : `Pay by card — ${formatAud(total)}`}
           </button>
-          <p className="mr-reg-desc" style={{ textAlign: 'center', marginTop: 8 }}>
-            Visa, Mastercard and Amex · secured by Stripe
-          </p>
 
           <button
             type="button"
