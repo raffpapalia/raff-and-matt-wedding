@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { Settings, ScheduleItem, SectionOrderItem } from '@/lib/supabase';
-import { DEFAULT_SECTION_ORDER } from '@/lib/supabase';
+import { DEFAULT_SECTION_ORDER } from '@/lib/sharedConstants';
 import PhotoUpload from '../components/PhotoUpload';
 import CouplePhotoUpload from '../components/CouplePhotoUpload';
 import ImmediatePhotoUpload from '../components/ImmediatePhotoUpload';

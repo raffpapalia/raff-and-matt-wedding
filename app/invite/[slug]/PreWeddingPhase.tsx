@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import type { Household, Guest, Settings, Faq, Phase, ScheduleItem, SectionOrderItem } from '@/lib/supabase';
-import { DEFAULT_SECTION_ORDER } from '@/lib/supabase';
+import { DEFAULT_SECTION_ORDER } from '@/lib/sharedConstants';
 import { parseIsoDate, formatShortWeekday, formatDotted, formatDisplayTime, deriveSerial } from '@/lib/date';
 import StickyBar from './v4/components/StickyBar';
 import Section from './v4/components/Section';

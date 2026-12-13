@@ -1,18 +1,26 @@
+import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 
+// Server-only. Every database read and write goes through the service-role
+// client below, from server components, route handlers and server libs. The
+// browser never talks to the database directly, so no Supabase key is shipped to
+// it. The 'server-only' import makes the build fail if a client component ever
+// imports this file; constants the browser needs live in ./sharedConstants.
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Missing Supabase environment variables');
+if (!supabaseUrl || !supabaseServiceRoleKey) {
+  throw new Error('Missing Supabase environment variables (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)');
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-export const supabaseServer =
-  supabaseServiceRoleKey && supabaseServiceRoleKey.length
-    ? createClient(supabaseUrl, supabaseServiceRoleKey)
-    : supabase;
+export const supabaseServer = createClient(supabaseUrl, supabaseServiceRoleKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+import { DEFAULT_SECTION_ORDER, type SectionOrderItem } from './sharedConstants';
+export { DEFAULT_SECTION_ORDER, type SectionOrderItem };
+export { REGISTRY_CATEGORIES, BUDGET_CATEGORIES } from './sharedConstants';
 
 // Type definitions for database tables
 export type Household = {
@@ -128,7 +136,7 @@ export type NearbyHotel = {
 
 // Helper functions
 export async function getHousehold(slug: string) {
-  return supabase
+  return supabaseServer
     .from('households')
     .select('*')
     .eq('slug', slug)
@@ -136,7 +144,7 @@ export async function getHousehold(slug: string) {
 }
 
 export async function getHouseholdGuests(householdId: string) {
-  return supabase
+  return supabaseServer
     .from('guests')
     .select('*')
     .eq('household_id', householdId)
@@ -145,7 +153,7 @@ export async function getHouseholdGuests(householdId: string) {
 }
 
 export async function getCurrentPhase() {
-  return supabase
+  return supabaseServer
     .from('phases')
     .select('*')
     .order('created_at', { ascending: false })
@@ -154,7 +162,7 @@ export async function getCurrentPhase() {
 }
 
 export async function getActiveCustomQuestions() {
-  return supabase
+  return supabaseServer
     .from('custom_questions')
     .select('*')
     .eq('is_active', true)
@@ -162,14 +170,14 @@ export async function getActiveCustomQuestions() {
 }
 
 export async function getGuestAnswers(guestId: string) {
-  return supabase
+  return supabaseServer
     .from('custom_answers')
     .select('*')
     .eq('guest_id', guestId);
 }
 
 export async function getHouseholdTags(householdId: string) {
-  return supabase
+  return supabaseServer
     .from('guest_tags')
     .select('*')
     .eq('household_id', householdId);
@@ -181,21 +189,6 @@ export type ScheduleItem = {
   location?: string;
   description?: string;
 };
-
-export type SectionOrderItem = {
-  id: string;
-  label: string;
-  order: number;
-  visible_phases: string[];
-};
-
-export const DEFAULT_SECTION_ORDER: SectionOrderItem[] = [
-  { id: 'the_day', label: 'The Day', order: 1, visible_phases: ['invitation', 'pre_wedding'] },
-  { id: 'on_the_day', label: 'On the Day', order: 2, visible_phases: ['invitation'] },
-  { id: 'dress_code', label: 'Dress Code', order: 3, visible_phases: ['invitation'] },
-  { id: 'practicalities', label: 'The Practicalities', order: 4, visible_phases: ['invitation', 'pre_wedding'] },
-  { id: 'faqs', label: 'FAQs', order: 5, visible_phases: ['invitation', 'pre_wedding'] },
-];
 
 export type Settings = {
   wedding_date: string;
@@ -472,37 +465,6 @@ export type RegistryOrderBeneficiary = {
   household_id: string | null;
   guest_name_freetext: string | null;
 };
-
-export const REGISTRY_CATEGORIES = [
-  'Eat & Drink',
-  'Relax',
-  'Explore',
-  'Stay',
-  'Experiences',
-  'Home',
-  'Other',
-] as const;
-
-export const BUDGET_CATEGORIES = [
-  'Venue',
-  'Catering',
-  'Beverage',
-  'Photography',
-  'Videography',
-  'Flowers',
-  'Music',
-  'Attire',
-  'Beauty',
-  'Ceremony',
-  'Stationery',
-  'Cake',
-  'Decor',
-  'Transport',
-  'Accommodation',
-  'Rings',
-  'Honeymoon',
-  'Other',
-] as const;
 
 export async function getSettings(): Promise<Settings> {
   // settings has no anon-SELECT RLS policy — the anon client silently returns

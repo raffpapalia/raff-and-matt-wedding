@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { BudgetItem, BudgetLineItem, BudgetLineQuantityMode, BudgetPayment, BudgetPricingMode } from '@/lib/supabase';
-import { BUDGET_CATEGORIES } from '@/lib/supabase';
+import { BUDGET_CATEGORIES } from '@/lib/sharedConstants';
 
 // ── Derived-value helpers ──────────────────────────────────────────────────
 

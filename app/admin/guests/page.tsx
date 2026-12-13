@@ -1,5 +1,5 @@
 import { requireAdminAuth } from '@/lib/adminAuth';
-import { supabase } from '@/lib/supabase';
+import { supabaseServer } from '@/lib/supabase';
 import GuestViews from '@/app/admin/guests/GuestViews';
 
 export default async function AdminGuestsPage({
@@ -11,10 +11,10 @@ export default async function AdminGuestsPage({
   const params = searchParams instanceof Promise ? await searchParams : (searchParams ?? {});
 
   const [householdsRes, tagsRes, guestsRes, phaseRes] = await Promise.all([
-    supabase.from('households').select('id,name,slug,short_code,personal_message,personal_photo_urls,thank_you_message,thank_you_photo_url,link_open_count,link_first_opened_at').order('created_at', { ascending: false }),
-    supabase.from('guest_tags').select('household_id,tag'),
-    supabase.from('guests').select('id,household_id,first_name,last_name,rsvp_status,comms_email,comms_sms,dietary_requirement'),
-    supabase.from('phases').select('current_phase').order('created_at', { ascending: false }).limit(1),
+    supabaseServer.from('households').select('id,name,slug,short_code,personal_message,personal_photo_urls,thank_you_message,thank_you_photo_url,link_open_count,link_first_opened_at').order('created_at', { ascending: false }),
+    supabaseServer.from('guest_tags').select('household_id,tag'),
+    supabaseServer.from('guests').select('id,household_id,first_name,last_name,rsvp_status,comms_email,comms_sms,dietary_requirement'),
+    supabaseServer.from('phases').select('current_phase').order('created_at', { ascending: false }).limit(1),
   ]);
   const currentPhase = phaseRes.data?.[0]?.current_phase ?? 'save_the_date';
 

@@ -1,4 +1,4 @@
-import { supabase, supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
+import { supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
 import { sendHouseholdEmail, type EmailTemplate } from '@/lib/email/sendEmail';
 import { sendHouseholdSms, type SmsTemplate } from '@/lib/sms/sendSms';
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
 
     // Update each guest's RSVP status and dietary requirements
     const updates = responses.map((response: any) => {
-      return supabase
+      return supabaseServer
         .from('guests')
         .update({
           rsvp_status: response.rsvp_status,

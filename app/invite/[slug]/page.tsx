@@ -1,4 +1,4 @@
-import { supabase, supabaseServer, getSettings, type Household, type Guest, type Phase, type PhaseName, type CustomQuestion, type CustomAnswer, type Faq } from '@/lib/supabase';
+import { supabaseServer, getSettings, type Household, type Guest, type Phase, type PhaseName, type CustomQuestion, type CustomAnswer, type Faq } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
@@ -41,18 +41,18 @@ async function getInviteData(slug: string, isPreview = false) {
         .select('*')
         .eq('is_active', true)
         .order('display_order', { ascending: true }),
-      supabase
+      supabaseServer
         .from('phases')
         .select('*')
         .order('created_at', { ascending: false })
         .limit(1)
         .single(),
-      supabase
+      supabaseServer
         .from('custom_questions')
         .select('*')
         .eq('is_active', true)
         .order('display_order', { ascending: true }),
-      supabase
+      supabaseServer
         .from('households')
         .select('*')
         .eq('slug', slug)
@@ -75,12 +75,12 @@ async function getInviteData(slug: string, isPreview = false) {
 
     // TIER 2 — depends only on household.id
     const [guestsRes, tagsRes] = await Promise.all([
-      supabase
+      supabaseServer
         .from('guests')
         .select('*')
         .eq('household_id', household.id)
         .order('display_order', { ascending: true }),
-      supabase
+      supabaseServer
         .from('guest_tags')
         .select('tag')
         .eq('household_id', household.id),
@@ -130,7 +130,7 @@ async function getInviteData(slug: string, isPreview = false) {
     const guestIds = (guests ?? []).map(g => g.id);
     let existingAnswers: CustomAnswer[] = [];
     if (guestIds.length > 0) {
-      const { data: answersData } = await supabase
+      const { data: answersData } = await supabaseServer
         .from('custom_answers')
         .select('*')
         .in('guest_id', guestIds);

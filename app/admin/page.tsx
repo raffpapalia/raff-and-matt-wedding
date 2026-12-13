@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { supabase, supabaseServer, getSettings } from '@/lib/supabase';
+import { supabaseServer, getSettings } from '@/lib/supabase';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
 import EnablePushButton from './components/EnablePushButton';
 
@@ -152,11 +152,11 @@ function formatDietaryLabel(key: string): string {
 
 async function getDashboardData() {
   const [householdsRes, guestsRes, phaseRes, dietaryRes, tagsRes, unsubscribesRes] = await Promise.all([
-    supabase.from('households').select('id,slug').order('created_at', { ascending: false }),
-    supabase.from('guests').select('household_id, rsvp_status'),
-    supabase.from('phases').select('current_phase').order('created_at', { ascending: false }).limit(1),
-    supabase.from('guests').select('dietary_requirement').eq('rsvp_status', 'attending').neq('dietary_requirement', 'none'),
-    supabase.from('guest_tags').select('household_id, tag'),
+    supabaseServer.from('households').select('id,slug').order('created_at', { ascending: false }),
+    supabaseServer.from('guests').select('household_id, rsvp_status'),
+    supabaseServer.from('phases').select('current_phase').order('created_at', { ascending: false }).limit(1),
+    supabaseServer.from('guests').select('dietary_requirement').eq('rsvp_status', 'attending').neq('dietary_requirement', 'none'),
+    supabaseServer.from('guest_tags').select('household_id, tag'),
     // RLS on communications requires an authenticated Supabase role, which this
     // app's custom admin-cookie auth never establishes — same reason every other
     // read of this table in the codebase goes through supabaseServer.
@@ -251,10 +251,10 @@ async function getDashboardData() {
     const householdIds = Array.from(new Set(unsubscribeRows.map((r) => r.household_id).filter(Boolean))) as string[];
     const [guestNamesRes, householdNamesRes] = await Promise.all([
       guestIds.length > 0
-        ? supabase.from('guests').select('id, first_name, last_name').in('id', guestIds)
+        ? supabaseServer.from('guests').select('id, first_name, last_name').in('id', guestIds)
         : Promise.resolve({ data: [] }),
       householdIds.length > 0
-        ? supabase.from('households').select('id, name').in('id', householdIds)
+        ? supabaseServer.from('households').select('id, name').in('id', householdIds)
         : Promise.resolve({ data: [] }),
     ]);
     const guestNameById = new Map((guestNamesRes.data ?? []).map((g) => [g.id as string, `${g.first_name} ${g.last_name ?? ''}`.trim()]));

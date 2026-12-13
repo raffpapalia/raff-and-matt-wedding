@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { REGISTRY_CATEGORIES, type RegistryFund, type RegistryItem } from '@/lib/supabase';
+import type { RegistryFund, RegistryItem } from '@/lib/supabase';
+import { REGISTRY_CATEGORIES } from '@/lib/sharedConstants';
 import PhotoUpload, { type AspectOption } from '../components/PhotoUpload';
 
 // Module-level so the reference is stable (PhotoUpload keys an effect on it).

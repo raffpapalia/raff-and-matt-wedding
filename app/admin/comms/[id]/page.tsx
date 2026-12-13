@@ -1,5 +1,5 @@
 import { requireAdminAuth } from '@/lib/adminAuth';
-import { supabase, supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
+import { supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
 import CommsDetailClient from './CommsDetailClient';
 import type { EmailTemplateRow, SmsTemplateRow } from '../templates/page';
@@ -46,8 +46,8 @@ export default async function CommsDetailPage({ params }: { params: Promise<{ id
   const { id } = await params;
 
   const [householdRes, guestsRes, commsRes, tagsRes, phaseRes, templatesRes, smsTemplatesRes, phaseOpensRes] = await Promise.all([
-    supabase.from('households').select('id,name,slug,link_open_count,link_first_opened_at,link_last_opened_at').eq('id', id).single(),
-    supabase
+    supabaseServer.from('households').select('id,name,slug,link_open_count,link_first_opened_at,link_last_opened_at').eq('id', id).single(),
+    supabaseServer
       .from('guests')
       .select('id,first_name,last_name,email,mobile,comms_email,comms_sms,rsvp_status')
       .eq('household_id', id)
@@ -58,7 +58,7 @@ export default async function CommsDetailPage({ params }: { params: Promise<{ id
       .select('id,type,message,status,sent_at,guest_id,is_custom,direction,delivered_at,opened_at,open_count,bounced_at,complained_at')
       .eq('household_id', id)
       .order('sent_at', { ascending: false }),
-    supabase.from('guest_tags').select('tag').eq('household_id', id),
+    supabaseServer.from('guest_tags').select('tag').eq('household_id', id),
     getCurrentPhase(),
     supabaseServer
       .from('email_templates')

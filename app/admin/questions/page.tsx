@@ -1,5 +1,5 @@
 import { requireAdminAuth } from '@/lib/adminAuth';
-import { supabaseServer, supabase } from '@/lib/supabase';
+import { supabaseServer } from '@/lib/supabase';
 import type { CustomQuestion } from '@/lib/supabase';
 import QuestionsClient from './QuestionsClient';
 
@@ -11,7 +11,7 @@ export default async function AdminQuestionsPage() {
       .from('custom_questions')
       .select('*')
       .order('display_order', { ascending: true }),
-    supabase.from('guest_tags').select('tag'),
+    supabaseServer.from('guest_tags').select('tag'),
   ]);
 
   const questions = (questionsRes.data ?? []) as CustomQuestion[];

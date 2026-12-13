@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireAdminAuth } from '@/lib/adminAuth';
-import { supabase, supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
+import { supabaseServer, getCurrentPhase, type PhaseName } from '@/lib/supabase';
 import CommsClient from './CommsClient';
 import type { EmailTemplateRow, SmsTemplateRow } from './templates/page';
 import { EMAIL_TEMPLATE_TITLES, PHASE_LABELS, PHASE_TEMPLATE_MAP } from '@/lib/email/templateInfo';
@@ -67,9 +67,9 @@ export default async function CommsPage({ searchParams }: { searchParams?: Promi
   const { phase: requestedPhase } = (await searchParams) ?? {};
 
   const [householdsRes, tagsRes, guestsRes, commsRes, unreadRes, phaseRes, templatesRes, smsTemplatesRes, opensRes] = await Promise.all([
-    supabase.from('households').select('id,name,slug').order('created_at', { ascending: false }),
-    supabase.from('guest_tags').select('household_id,tag'),
-    supabase
+    supabaseServer.from('households').select('id,name,slug').order('created_at', { ascending: false }),
+    supabaseServer.from('guest_tags').select('household_id,tag'),
+    supabaseServer
       .from('guests')
       .select('id,household_id,first_name,last_name,mobile,email,comms_email,comms_sms,rsvp_status'),
     // Outbound only (replies aren't "sent"), all phases; filtered to the viewed phase below.

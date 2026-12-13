@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import RSVPPhase from './RSVPPhase';
 import type { Household, Guest, Settings, CustomQuestion, CustomAnswer, Faq, Phase, ScheduleItem, SectionOrderItem } from '@/lib/supabase';
-import { DEFAULT_SECTION_ORDER } from '@/lib/supabase';
+import { DEFAULT_SECTION_ORDER } from '@/lib/sharedConstants';
 import { parseIsoDate, formatLongDate, formatShortWeekday, formatDayMonthYear, formatDisplayTime, deriveSerial } from '@/lib/date';
 import Section from './v4/components/Section';
 import Reveal from './v4/components/Reveal';
