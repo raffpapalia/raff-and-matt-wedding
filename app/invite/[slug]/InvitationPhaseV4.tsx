@@ -449,7 +449,7 @@ export default function InvitationPhaseV4({
 
       {/* ── HOW WE GOT HERE — pill straight into the story (no heading) ── */}
       <Section variant="deep">
-        <SectionPill num={storyNum} label="How we got here" />
+        <SectionPill num={storyNum} label="You’re invited" />
         <div className={`mr-story-grid${settings.story_photo_url ? '' : ' mr-story-grid--solo'}`}>
           <Prose
             text={settings.story_body}

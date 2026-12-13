@@ -167,75 +167,12 @@
   line-height: 1.6;
   color: rgba(246, 238, 221, 0.85);
 }
-.mr-v4 .stay-copy {
-  margin: 0;
-  max-width: 40ch;
-  font-family: var(--stay-body);
-  font-weight: 300;
-  font-size: 16px;
-  line-height: 1.6;
-  color: var(--ink);
-}
 
 /* ── Booking at QT (Sand) ─────────────────────────────────────────────────── */
+/* Only the discount-code ticket sits on this band, centred at a readable width. */
 .mr-v4 .stay-book {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
-  grid-template-areas: 'head' 'ticket' 'details';
-}
-.mr-v4 .stay-book__head {
-  grid-area: head;
-  gap: 18px;
-}
-.mr-v4 .stay-book__head .stay-h2 {
-  color: var(--green-deep);
-}
-.mr-v4 .stay-book__ticket {
-  grid-area: ticket;
-}
-.mr-v4 .stay-book__details {
-  grid-area: details;
-}
-@media (min-width: 840px) {
-  .mr-v4 .stay-book {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas: 'head ticket' 'details ticket';
-    column-gap: clamp(40px, 6.67vw, 96px);
-    row-gap: 26px;
-    align-items: start;
-  }
-}
-
-.mr-v4 .stay-details {
-  margin: 0;
-  border-top: 1px solid rgba(11, 33, 24, 0.14);
-}
-.mr-v4 .stay-details > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid rgba(11, 33, 24, 0.14);
-}
-/* On Sand, small text is Ink at full strength (any opacity drops below AA). */
-.mr-v4 .stay-details dt {
-  font-family: var(--mono);
-  font-weight: 400;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  line-height: 1.5;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-.mr-v4 .stay-details dd {
-  margin: 0;
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 17px;
-  color: var(--ink);
+  max-width: 620px;
+  margin: 0 auto;
 }
 
 /* Code ticket (Bone card, perforation notches in the Sand behind it) */

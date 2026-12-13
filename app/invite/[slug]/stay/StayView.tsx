@@ -73,22 +73,14 @@ export default function StayView({
         </div>
       </Section>
 
-      {/* ── Booking at QT ── */}
+      {/* ── Booking at QT — just the discount-code ticket ── */}
       <Section
         variant="sand"
         gutter="var(--stay-gutter)"
         padding={{ top: 'clamp(56px, 4.57vw + 38px, 104px)', bottom: 'clamp(64px, 3.81vw + 49px, 104px)' }}
       >
         <div className="stay-book">
-          <div className="stay-stack stay-book__head">
-            <KickerPill label="QT Melbourne" surface="sand" />
-            <h2 className="stay-h2">Booking at QT</h2>
-            <p className="stay-copy">
-              Book straight through QT’s website with our code and you’ll get around 30% off their usual rate. Choose your own room and nights, and pay when you book or when you arrive.
-            </p>
-          </div>
-
-          <div className="stay-ticket stay-book__ticket">
+          <div className="stay-ticket">
             <div className="stay-ticket__top">
               <span className="stay-meta">Discount code</span>
               <div className="stay-ticket__code-row">
@@ -145,13 +137,6 @@ export default function StayView({
               )}
             </div>
           </div>
-
-          <dl className="stay-details stay-book__details">
-            <div>
-              <dt>Address</dt>
-              <dd>{settings.venue_street}</dd>
-            </div>
-          </dl>
         </div>
       </Section>
 
