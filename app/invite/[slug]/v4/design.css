@@ -77,18 +77,64 @@
   outline: 2px solid var(--gold);
   outline-offset: 3px;
 }
+/* Compact pill, e.g. the invitation's sticky-bar RSVP. */
+.mr-v4 .mr-btn-sm {
+  padding: 10px 20px;
+  font-size: 0.68rem;
+}
 
-/* Story grid */
+/* Sand surface (BRAND §2 surface roles): Persimmon has no luminance contrast
+   against Sand, so the primary action flips to Deep Green with Bone text, Ink on
+   hover, Ink focus ring. Only applies inside a wrapper marked data-surface="sand". */
+.mr-v4 [data-surface='sand'] .mr-btn-solid {
+  background: var(--green-deep);
+  color: var(--bone);
+}
+.mr-v4 [data-surface='sand'] .mr-btn-solid:hover {
+  background: var(--ink);
+  color: var(--bone);
+}
+.mr-v4 [data-surface='sand'] .mr-btn:focus-visible {
+  outline-color: var(--ink);
+}
+
+/* Story grid — text column plus the arch photo. On wide screens the photo sticks
+   beside the text while it's read, instead of floating mid-way down a long story. */
 .mr-v4 .mr-story-grid {
   display: grid;
   grid-template-columns: 1fr;
   gap: clamp(34px, 6vw, 70px);
-  align-items: center;
-  margin-top: clamp(34px, 5vw, 56px);
+  align-items: start;
+  margin-top: clamp(26px, 4vw, 40px);
 }
 @media (min-width: 840px) {
   .mr-v4 .mr-story-grid {
-    grid-template-columns: 1.15fr 0.85fr;
+    grid-template-columns: 1.25fr 0.75fr;
+  }
+  .mr-v4 .mr-story-grid .mr-story-photo {
+    position: sticky;
+    top: 110px;
+  }
+}
+.mr-v4 .mr-prose p {
+  margin: 0;
+}
+.mr-v4 .mr-prose p + p {
+  margin-top: 1.1em;
+}
+
+/* Dress code — heading beside the copy on wide screens so the band isn't half empty. */
+.mr-v4 .mr-dress-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(22px, 3vw, 30px);
+  margin-top: clamp(20px, 3vw, 34px);
+}
+@media (min-width: 840px) {
+  .mr-v4 .mr-dress-grid {
+    grid-template-columns: 0.8fr 1.2fr;
+    gap: clamp(40px, 6vw, 80px);
+    align-items: start;
   }
 }
 /* No story photo — collapse to a single column instead of leaving an empty
@@ -138,7 +184,7 @@
   font-family: var(--display);
   font-style: italic;
   font-weight: 600;
-  color: var(--green-deep);
+  color: var(--ink);
 }
 
 .mr-v4 .mr-note-photo-solo {
@@ -148,11 +194,20 @@
 
 /* Running order (lineup of acts) — time-then-label flex row, not a 3-col grid */
 .mr-v4 .mr-act {
-  display: flex;
-  align-items: flex-start;
-  gap: clamp(16px, 4vw, 40px);
-  padding: clamp(20px, 3.4vw, 30px) 0;
-  border-top: 1px solid rgba(168, 140, 96, 0.25);
+  padding: clamp(22px, 3.4vw, 34px) 0;
+  border-top: 1px solid rgba(246, 238, 221, 0.16);
+}
+.mr-v4 .mr-act-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 860px) {
+  .mr-v4 .mr-act-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(32px, 5vw, 72px);
+    align-items: baseline;
+  }
 }
 
 /* Concierge / "good to know" grid */
@@ -240,19 +295,26 @@
   padding-top: clamp(24px, 4vw, 32px);
   border-top: 1px solid rgba(11, 33, 24, 0.12);
 }
+/* A guest section already closes with its own rule, so the block straight after
+   it shouldn't draw a second one (that left two stacked hairlines). */
+.mr-v4 .mr-rsvp-v4 .rv-section + .rv-divider {
+  padding-top: 0;
+  border-top: none;
+}
 
 .mr-v4 .mr-rsvp-v4 .rv-label {
   display: block;
-  font-family: var(--grotesque);
-  font-size: 0.6rem;
-  letter-spacing: 0.16em;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--muted-deep);
+  color: rgba(11, 33, 24, 0.7);
   margin-bottom: 10px;
 }
 
 .mr-v4 .mr-rsvp-v4 .rv-guest-name {
-  font-family: var(--grotesque);
+  font-family: var(--display);
   font-weight: 600;
   font-size: 1.3rem;
   margin: 0 0 18px;
@@ -280,16 +342,16 @@
   touch-action: manipulation;
 }
 .mr-v4 .mr-rsvp-v4 .rv-pill:hover:not(.is-active) {
-  border-color: var(--gold);
+  border-color: var(--ink);
 }
 .mr-v4 .mr-rsvp-v4 .rv-pill:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 .mr-v4 .mr-rsvp-v4 .rv-pill.is-active {
   background: var(--persimmon);
   border-color: var(--persimmon);
-  color: var(--ink);
+  color: var(--on-persimmon);
 }
 .mr-v4 .mr-rsvp-v4 .rv-pill-sm {
   padding: 8px 18px;
@@ -305,7 +367,7 @@
   padding: 12px 16px;
   border-radius: 10px;
   border: 1px solid rgba(11, 33, 24, 0.2);
-  background: var(--bone-2);
+  background: rgba(11, 33, 24, 0.04);
   color: var(--ink);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -314,7 +376,7 @@
   color: rgba(11, 33, 24, 0.4);
 }
 .mr-v4 .mr-rsvp-v4 .rv-field:focus {
-  border-color: var(--gold);
+  border-color: var(--ink);
   box-shadow: 0 0 0 3px rgba(142, 124, 195, 0.25);
 }
 .mr-v4 .mr-rsvp-v4 .rv-field-sm {
@@ -346,7 +408,7 @@
   font-size: 0.68rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--persimmon);
+  color: var(--green-deep);
   background: none;
   border: none;
   cursor: pointer;
@@ -356,7 +418,7 @@
 }
 .mr-v4 .mr-rsvp-v4 .rv-add-link:focus-visible,
 .mr-v4 .mr-rsvp-v4 .rv-remove-link:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 .mr-v4 .mr-rsvp-v4 .rv-remove-link {
@@ -364,14 +426,15 @@
   text-decoration: none;
 }
 .mr-v4 .mr-rsvp-v4 .rv-remove-link:hover {
-  color: var(--persimmon);
+  color: var(--green-deep);
 }
 
 .mr-v4 .mr-rsvp-v4 .rv-error {
   font-family: var(--grotesque);
-  font-size: 0.85rem;
-  color: var(--persimmon);
-  text-align: center;
+  font-size: 0.9rem;
+  color: var(--ink);
+  border-left: 3px solid var(--persimmon);
+  padding: 4px 0 4px 12px;
 }
 
 .mr-v4 .mr-rsvp-v4 .rv-cutoff-notice {
@@ -400,10 +463,11 @@
   touch-action: manipulation;
 }
 .mr-v4 .mr-rsvp-v4 .rv-submit:hover:not(:disabled) {
-  background: var(--gold);
+  background: var(--green-deep);
+  color: var(--bone);
 }
 .mr-v4 .mr-rsvp-v4 .rv-submit:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 .mr-v4 .mr-rsvp-v4 .rv-submit:disabled {

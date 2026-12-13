@@ -13,6 +13,8 @@ import RunningOrder from './v4/components/RunningOrder';
 import CalendarControl from './v4/components/CalendarControl';
 import BandQuote from './v4/components/BandQuote';
 import TreatedPhoto from './v4/components/TreatedPhoto';
+import Names from './v4/components/Names';
+import { BLOOM_HERO, BLOOM_GRAIN_URL } from './v4/bloom';
 import { tokens } from './v4/tokens';
 
 interface InvitationPhaseV4Props {
@@ -70,41 +72,68 @@ const headlineBase: React.CSSProperties = {
 const headlineOnGreen: React.CSSProperties = { ...headlineBase, color: tokens.bone };
 const headlineOnSand: React.CSSProperties = { ...headlineBase, color: tokens.ink };
 
-// Shared section heading — the persimmon pill used on every content section.
-// `num` (the zero-padded section number) renders at lower opacity ahead of the
-// label; omit it for unnumbered sections (e.g. the personal note).
-function SectionPill({ num, label }: { num?: string; label: string }) {
+// Body copy size shared by the story, running-order notes, dress code and FAQ
+// answers (BRAND §4 body: DM Sans 300, lh 1.6), nudged up on wide screens.
+const BODY_SIZE = 'clamp(1rem, 1.3vw, 1.125rem)';
+
+// Admin text arrives with hard line breaks typed mid-sentence. Blank lines mark
+// paragraphs; a single line break inside a paragraph becomes a space, so the text
+// reflows to the column instead of leaving orphaned words at line ends.
+function Prose({ text, style }: { text: string; style?: React.CSSProperties }) {
+  const paragraphs = text
+    .split(/\n\s*\n/)
+    .map(p => p.replace(/\s*\n\s*/g, ' ').trim())
+    .filter(Boolean);
+  return (
+    <div className="mr-prose" style={style}>
+      {paragraphs.map((p, i) => (
+        <p key={i}>{p}</p>
+      ))}
+    </div>
+  );
+}
+
+// The kicker pill on every content section (BRAND §4): DM Mono 400, uppercase.
+// Persimmon with on-persimmon text on Deep Green; on Sand it flips to Deep Green
+// with Bone text, because Persimmon has no luminance contrast against Sand.
+// `num` (the zero-padded section number) renders softer ahead of the label;
+// omit it for unnumbered sections (e.g. the personal note).
+function SectionPill({ num, label, surface = 'deep' }: { num?: string; label: string; surface?: 'deep' | 'sand' }) {
+  const onSand = surface === 'sand';
   return (
     <Reveal>
       <span
         style={{
           display: 'inline-block',
           fontFamily: tokens.mono,
-          fontSize: 13,
-          letterSpacing: '2.5px',
+          fontWeight: 400,
+          fontSize: '0.78rem',
+          lineHeight: 1.4,
+          letterSpacing: '0.2em',
           textTransform: 'uppercase',
-          color: tokens.bone,
-          background: tokens.persimmon,
-          borderRadius: 24,
-          padding: '8px 16px',
+          color: onSand ? tokens.bone : tokens.onPersimmon,
+          background: onSand ? tokens.greenDeep : tokens.persimmon,
+          borderRadius: 999,
+          padding: '8px 18px',
         }}
       >
-        {num && <span style={{ opacity: 0.6 }}>{num}&nbsp;&nbsp;</span>}
+        {num && <span style={{ opacity: 0.7 }}>{num}&nbsp;&nbsp;</span>}
         {label}
       </span>
     </Reveal>
   );
 }
 
-// Collapsible FAQ row — answer hidden by default, toggled by the question button.
-// The persimmon "+" rotates 45° into an "×" when open. Accessible via a real
-// <button> with aria-expanded.
+// Collapsible FAQ row on Sand — answer hidden by default, toggled by the question
+// button. The "+" rotates 45° into an "×" when open. Everything is Ink: Deep Green
+// and Persimmon both fail contrast on Sand at this size.
 function FaqItem({ question, answer }: { question: string; answer: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div style={{ borderTop: '1px solid rgba(15,67,49,0.22)' }}>
+    <div style={{ borderTop: `1px solid ${tokens.inkHairline}` }}>
       <button
         type="button"
+        className="mr-faq-btn"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         style={{
@@ -120,16 +149,18 @@ function FaqItem({ question, answer }: { question: string; answer: string }) {
           textAlign: 'left',
         }}
       >
-        <span style={{ fontFamily: tokens.display, fontSize: 18, fontWeight: 600, color: tokens.greenDeep }}>
+        <span style={{ fontFamily: tokens.display, fontSize: 'clamp(1.1rem, 1.6vw, 1.25rem)', fontWeight: 600, lineHeight: 1.3, color: tokens.ink }}>
           {question}
         </span>
         <span
           aria-hidden="true"
           style={{
             flex: '0 0 auto',
-            fontSize: 24,
+            fontFamily: tokens.body,
+            fontWeight: 300,
+            fontSize: 28,
             lineHeight: 1,
-            color: tokens.persimmon,
+            color: tokens.ink,
             transform: open ? 'rotate(45deg)' : 'rotate(0deg)',
             transition: 'transform 0.2s ease',
           }}
@@ -138,17 +169,19 @@ function FaqItem({ question, answer }: { question: string; answer: string }) {
         </span>
       </button>
       {open && (
-        <p
+        <Prose
+          text={answer}
           style={{
-            margin: '0 0 clamp(16px, 2.4vw, 22px)',
+            margin: '0 0 clamp(18px, 2.6vw, 26px)',
             paddingRight: 40,
+            maxWidth: '64ch',
             fontFamily: tokens.body,
-            fontSize: 14,
+            fontWeight: 300,
+            fontSize: BODY_SIZE,
+            lineHeight: 1.6,
             color: tokens.ink,
           }}
-        >
-          {answer}
-        </p>
+        />
       )}
     </div>
   );
@@ -173,24 +206,27 @@ function ConciergeCard({
   newTab?: boolean;
 }) {
   return (
-    <div style={{ background: tokens.greenDeep, color: tokens.bone, padding: '30px 26px' }}>
-      <div style={{ fontFamily: tokens.grotesque, fontWeight: 700, textTransform: 'uppercase', fontSize: '0.6rem', letterSpacing: '0.18em', color: tokens.sand }}>
-        <span style={{ color: tokens.violet }}>{num} /</span> {category}
+    // On Deep Green: words are Bone (small labels Bone 75%); Sand and Violet only
+    // pass contrast at display sizes, so they're not used for this small text.
+    <div style={{ background: tokens.greenDeep, color: tokens.bone, padding: 'clamp(26px, 3vw, 34px) clamp(22px, 3vw, 30px)' }}>
+      <div style={{ fontFamily: tokens.mono, fontWeight: 500, textTransform: 'uppercase', fontSize: '0.68rem', letterSpacing: '0.16em', color: tokens.boneSoft }}>
+        {num} / {category}
       </div>
-      <h3 style={{ fontFamily: tokens.grotesque, fontWeight: 700, fontSize: '1.5rem', margin: '12px 0 8px', color: tokens.sand }}>{title}</h3>
-      <p style={{ fontFamily: tokens.grotesque, fontWeight: 400, color: tokens.sand, opacity: 0.78, fontSize: '0.95rem', margin: 0 }}>{body}</p>
+      <h3 style={{ fontFamily: tokens.display, fontVariationSettings: '"opsz" 144', fontWeight: 600, fontSize: '1.3rem', lineHeight: 1.2, margin: '12px 0 10px', color: tokens.bone }}>{title}</h3>
+      <p style={{ fontFamily: tokens.body, fontWeight: 300, color: tokens.boneSoft, fontSize: '1rem', lineHeight: 1.6, margin: 0 }}>{body}</p>
       <a
         href={href}
         {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        className="mr-conc-link"
         style={{
           display: 'inline-block',
-          marginTop: 14,
+          marginTop: 18,
           fontFamily: tokens.grotesque,
-          fontWeight: 600,
-          fontSize: '0.62rem',
+          fontWeight: 700,
+          fontSize: '0.74rem',
           letterSpacing: '0.16em',
           textTransform: 'uppercase',
-          color: tokens.sand,
+          color: tokens.bone,
           textDecoration: 'none',
           borderBottom: `1.5px solid ${tokens.persimmon}`,
           paddingBottom: 3,
@@ -288,61 +324,45 @@ export default function InvitationPhaseV4({
 
   return (
     <div style={{ fontFamily: tokens.body, fontWeight: 300, lineHeight: 1.6 }}>
-      <StickyBar coupleNames={coupleNames} rightHref="#pass" rightLabel="RSVP" rightVariant="solid" hideUntilScroll />
+      <StickyBar coupleNames={coupleNames} rightHref="#pass" rightLabel="RSVP" rightVariant="solid" hideUntilScroll compactCta />
 
-      {/* ── HERO — Option B bleed: green text panel (left) + couple photo bleed (right);
-          stacks photo-on-top on mobile. Mirrors SaveTheDatePhase's glow/grain recipe. ── */}
+      {/* ── HERO — green text panel (left) + couple photo (right); stacks photo-on-top
+          on mobile. The canonical bloom field + grain (BRAND §3) sits on the whole
+          header, and the photo fades into it with a mask, so there's no colour seam
+          where the photo meets the panel. ── */}
       <style>{`
-        .mr-inv-hero-inner { display: flex; flex-direction: column; }
-        .mr-inv-hero-photo { order: 1; position: relative; overflow: hidden; aspect-ratio: 4 / 3; flex: 0 0 auto; }
-        .mr-inv-hero-panel { order: 2; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding: clamp(56px, 11vw, 90px) clamp(24px, 6vw, 64px); flex: 1 1 auto; }
-        .mr-inv-hero-fade { display: none; }
-        .mr-inv-names { padding-left: clamp(26px, 8vw, 46px); }
+        .mr-inv-hero-inner { position: relative; overflow: hidden; display: flex; flex-direction: column; background: ${BLOOM_HERO}; }
+        .mr-inv-hero-grain { position: absolute; inset: 0; pointer-events: none; opacity: .08; mix-blend-mode: overlay; background-image: ${BLOOM_GRAIN_URL}; background-repeat: repeat; background-size: 180px 180px; }
+        .mr-inv-hero-photo { order: 1; position: relative; z-index: 1; overflow: hidden; aspect-ratio: 4 / 3; flex: 0 0 auto;
+          -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent); mask-image: linear-gradient(180deg, #000 72%, transparent); }
+        .mr-inv-hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+        .mr-inv-hero-panel { order: 2; position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: center; padding: clamp(40px, 9vw, 90px) clamp(24px, 6vw, 64px) clamp(56px, 11vw, 90px); flex: 1 1 auto; }
         @media (min-width: 760px) {
           .mr-inv-hero-inner { display: grid; grid-template-columns: 1fr; min-height: 100svh; }
           .mr-inv-hero-inner--photo { grid-template-columns: 52% 48%; }
-          .mr-inv-hero-panel { order: 1; }
-          .mr-inv-hero-photo { order: 2; aspect-ratio: auto; }
-          .mr-inv-hero-fade { display: block; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(15,67,49,1) 0%, rgba(15,67,49,0) 26%); }
-          .mr-inv-names { padding-left: 0; }
+          .mr-inv-hero-panel { order: 1; padding-top: clamp(56px, 11vw, 90px); }
+          .mr-inv-hero-photo { order: 2; aspect-ratio: auto;
+            -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 26%); mask-image: linear-gradient(90deg, transparent 0%, #000 26%); }
+          .mr-inv-hero-photo img { object-position: center 20%; }
         }
-
-        /* ── Section-transition glow — subtle persimmon+violet bloom at the seam between
-           a green section and the sand section below it. CSS-only; remove these two
-           rules and their classNames to revert with zero structural changes. ── */
-        .mr-inv-green-glow { position: relative; overflow: hidden; }
-        .mr-inv-green-glow::after {
-          content: ""; position: absolute; bottom: 0; left: 0; right: 0;
-          height: 180px; pointer-events: none;
-          background:
-            radial-gradient(80% 120% at 15% 120%, rgba(242,96,60,.38), rgba(242,96,60,0) 60%),
-            radial-gradient(70% 100% at 85% 130%, rgba(142,124,195,.32), rgba(142,124,195,0) 55%);
-        }
-        .mr-inv-sand-glow { position: relative; overflow: hidden; }
-        .mr-inv-sand-glow::before {
-          content: ""; position: absolute; top: 0; left: 0; right: 0;
-          height: 120px; pointer-events: none;
-          background:
-            radial-gradient(90% 100% at 20% -20%, rgba(242,96,60,.22), rgba(242,96,60,0) 65%),
-            radial-gradient(70% 90% at 80% -10%, rgba(142,124,195,.18), rgba(142,124,195,0) 60%);
-        }
+        .mr-v4 .mr-faq-btn:focus-visible,
+        .mr-v4 [data-surface='sand'] a:focus-visible { outline: 2px solid ${tokens.ink}; outline-offset: 3px; }
+        .mr-v4 .mr-conc-link:focus-visible { outline: 2px solid ${tokens.bone}; outline-offset: 3px; }
       `}</style>
       <header className={`mr-inv-hero-inner${hasPhoto ? ' mr-inv-hero-inner--photo' : ''}`}>
-        <div
-          className="mr-inv-hero-panel mr-inv-green-glow"
-          style={{
-            color: tokens.bone,
-            background: tokens.greenDeep,
-          }}
-        >
+        <div className="mr-inv-hero-grain" aria-hidden="true" />
+        <div className="mr-inv-hero-panel" style={{ color: tokens.bone }}>
           <Reveal style={{ position: 'relative', zIndex: 2 }}>
             <div>
               {guestName && (
+                // Guest names are Fraunces italic 400 (BRAND §4).
                 <p
                   style={{
-                    fontFamily: tokens.grotesque,
-                    fontWeight: 500,
-                    fontSize: 'clamp(1.6rem, 4.5vw, 2.3rem)',
+                    fontFamily: tokens.display,
+                    fontStyle: 'italic',
+                    fontWeight: 400,
+                    fontSize: 'clamp(1.8rem, 4.6vw, 2.6rem)',
+                    lineHeight: 1.1,
                     color: tokens.persimmon,
                     margin: 0,
                   }}
@@ -350,34 +370,39 @@ export default function InvitationPhaseV4({
                   {guestName}
                 </p>
               )}
+              {/* Display caps in Sand: kept at ≥ 19px bold so it passes as large text on Deep Green. */}
               <p
                 style={{
                   fontFamily: tokens.grotesque,
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.15em',
-                  fontSize: 'clamp(0.95rem, 3vw, 1.4rem)',
+                  fontSize: 'clamp(1.2rem, 3vw, 1.4rem)',
+                  lineHeight: 1.35,
+                  textWrap: 'balance',
                   color: tokens.sand,
-                  margin: `${guestName ? 4 : 0}px 0 clamp(34px, 8vw, 52px)`,
+                  margin: `${guestName ? 10 : 0}px 0 clamp(34px, 8vw, 52px)`,
                 }}
               >
                 You&apos;re invited to the wedding of
               </p>
-              <h1 className="mr-inv-names" style={{ fontFamily: tokens.display, fontWeight: 900, lineHeight: 0.82, letterSpacing: '-0.01em', margin: 0 }}>
+              <h1 style={{ fontFamily: tokens.display, fontWeight: 900, fontVariationSettings: '"opsz" 144', lineHeight: 0.82, letterSpacing: '-0.01em', margin: 0 }}>
                 <span style={{ display: 'block', fontSize: 'clamp(3.8rem, 17vw, 8rem)', color: tokens.violet }}>{name1}</span>
                 <span style={{ display: 'block', fontSize: 'clamp(3.8rem, 17vw, 8rem)', color: tokens.violet }}>
                   <em style={{ fontStyle: 'italic', fontWeight: 600, color: tokens.persimmon }}>&amp;</em> {name2}
                 </span>
               </h1>
+              {/* Tagline: Fraunces italic 400, read from settings (BRAND §6). */}
               <p
                 style={{
-                  fontFamily: tokens.grotesque,
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.15em',
-                  fontSize: 'clamp(0.95rem, 3vw, 1.4rem)',
-                  marginTop: 22,
-                  color: tokens.sand,
+                  fontFamily: tokens.display,
+                  fontStyle: 'italic',
+                  fontWeight: 400,
+                  fontSize: 'clamp(1.15rem, 2.4vw, 1.5rem)',
+                  lineHeight: 1.45,
+                  textWrap: 'balance',
+                  margin: '26px 0 0',
+                  color: tokens.boneSoft,
                 }}
               >
                 {settings.tagline}
@@ -389,33 +414,27 @@ export default function InvitationPhaseV4({
         {hasPhoto && (
           <div className="mr-inv-hero-photo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={couplePhotoUrl}
-              alt=""
-              style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%' }}
-            />
-            <div className="mr-inv-hero-fade" aria-hidden="true" />
+            <img src={couplePhotoUrl} alt="" />
           </div>
         )}
       </header>
 
       {/* ── A NOTE FOR YOU — household-driven, optional ── */}
       {(household.personal_message || household.personal_photo_url) && (
-        <>
-          <style>{`#note { background: ${tokens.sand} !important; }`}</style>
-          <Section variant="bone" id="note" className="mr-inv-sand-glow">
-            <SectionPill label="A note for you" />
+        <div data-surface="sand">
+          <Section variant="sand" id="note">
+            <SectionPill label="A note for you" surface="sand" />
             {household.personal_message && household.personal_photo_url && (
               <Reveal className="mr-note-grid">
                 <TreatedPhoto src={household.personal_photo_url} alt="" ratio={3 / 4} shape="rect" frameColor={tokens.greenDeep} />
                 <div className="mr-note-message">
-                  <p style={{ whiteSpace: 'pre-line', color: tokens.ink, opacity: 0.85 }}>{household.personal_message}</p>
+                  <p style={{ whiteSpace: 'pre-line', color: tokens.ink }}>{household.personal_message}</p>
                 </div>
               </Reveal>
             )}
             {household.personal_message && !household.personal_photo_url && (
               <Reveal className="mr-note-solo">
-                <p style={{ whiteSpace: 'pre-line', color: tokens.ink, opacity: 0.85 }}>{household.personal_message}</p>
+                <p style={{ whiteSpace: 'pre-line', color: tokens.ink }}>{household.personal_message}</p>
                 <p className="mr-note-sign">— {coupleNames}</p>
               </Reveal>
             )}
@@ -425,81 +444,85 @@ export default function InvitationPhaseV4({
               </Reveal>
             )}
           </Section>
-        </>
+        </div>
       )}
 
-      {/* ── HOW WE GOT HERE ── */}
-      <Section variant="deep" className="mr-inv-green-glow">
+      {/* ── HOW WE GOT HERE — pill straight into the story (no heading) ── */}
+      <Section variant="deep">
         <SectionPill num={storyNum} label="How we got here" />
         <div className={`mr-story-grid${settings.story_photo_url ? '' : ' mr-story-grid--solo'}`}>
-          <div>
-            <h2 style={headlineOnGreen}>{settings.story_heading}</h2>
-            <p style={{ fontFamily: tokens.grotesque, marginTop: 22, maxWidth: '46ch', color: tokens.sand, opacity: 0.85, fontSize: '1.05rem', whiteSpace: 'pre-wrap' }}>
-              {settings.story_body}
-            </p>
-          </div>
+          <Prose
+            text={settings.story_body}
+            style={{
+              maxWidth: '58ch',
+              fontFamily: tokens.body,
+              fontWeight: 300,
+              fontSize: BODY_SIZE,
+              lineHeight: 1.7,
+              color: tokens.bone,
+            }}
+          />
           {settings.story_photo_url && (
-            <TreatedPhoto src={settings.story_photo_url} alt="" ratio={4 / 5} shape="arch" />
+            <div className="mr-story-photo">
+              <TreatedPhoto src={settings.story_photo_url} alt="" ratio={4 / 5} shape="arch" />
+            </div>
           )}
         </div>
       </Section>
 
       {/* ── THE DETAILS — Kicker header + persimmon spine, matching Save the Date ── */}
-      <style>{`
-        #inv-details { background: ${tokens.sand} !important; }
-      `}</style>
-      <Section variant="bone" id="inv-details" className="mr-inv-sand-glow">
-        <SectionPill num={detailsNum} label="The Details" />
-        <div
-          style={{
-            borderLeft: `5px solid ${tokens.persimmon}`,
-            paddingLeft: 'clamp(18px, 5vw, 30px)',
-            maxWidth: 760,
-            marginTop: 'clamp(20px, 4vw, 30px)',
-          }}
-        >
+      <div data-surface="sand">
+        <Section variant="sand" id="inv-details">
+          <SectionPill num={detailsNum} label="The Details" surface="sand" />
           <div
             style={{
-              fontFamily: tokens.display,
-              fontWeight: 850,
-              fontSize: 'clamp(2.2rem, 10vw, 5.2rem)',
-              lineHeight: 0.9,
-              color: tokens.ink,
+              borderLeft: `5px solid ${tokens.persimmon}`,
+              paddingLeft: 'clamp(18px, 5vw, 30px)',
+              marginTop: 'clamp(20px, 4vw, 30px)',
             }}
           >
-            ten 7 twenty 7
+            <div
+              style={{
+                fontFamily: tokens.display,
+                fontWeight: 850,
+                fontSize: 'clamp(2.1rem, 9vw, 6.6rem)',
+                lineHeight: 0.9,
+                color: tokens.ink,
+              }}
+            >
+              ten 7 twenty 7
+            </div>
+            {/* Ink, not Deep Green: Deep Green on Sand is display-size only (BRAND §2). */}
+            <p style={{ fontFamily: tokens.grotesque, fontWeight: 700, fontSize: 'clamp(1.05rem, 2.4vw, 1.5rem)', color: tokens.ink, margin: '10px 0 0' }}>
+              {formatDisplayTime(settings.wedding_time)} · {formatLongDate(settings.wedding_date)}
+            </p>
+            <p
+              style={{
+                fontFamily: tokens.grotesque,
+                fontWeight: 600,
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+                fontSize: 'clamp(.95rem, 2vw, 1.2rem)',
+                color: tokens.ink,
+                margin: 'clamp(12px, 2.4vw, 18px) 0 0',
+              }}
+            >
+              {settings.venue_name}
+            </p>
           </div>
-          <p style={{ fontFamily: tokens.grotesque, fontWeight: 700, fontSize: 'clamp(1rem, 3vw, 1.35rem)', color: tokens.greenDeep, margin: 0 }}>
-            {formatDisplayTime(settings.wedding_time)} · {formatLongDate(settings.wedding_date)}
-          </p>
-          <p
-            style={{
-              fontFamily: tokens.grotesque,
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              fontSize: 'clamp(.9rem, 2.6vw, 1.15rem)',
-              color: tokens.greenDeep,
-              marginTop: 'clamp(14px, 3vw, 20px)',
-            }}
-          >
-            {settings.venue_name}
-          </p>
-        </div>
-        <div style={{ paddingLeft: 'clamp(18px, 5vw, 30px)', marginTop: 'clamp(30px, 6vw, 44px)' }}>
-          <div style={{ display: 'inline-block' }}>
-            <CalendarControl mode="invitation" settings={settings} />
+          <div style={{ marginTop: 'clamp(30px, 5vw, 44px)' }}>
+            <div style={{ display: 'inline-block' }}>
+              <CalendarControl mode="invitation" settings={settings} />
+            </div>
           </div>
-        </div>
-      </Section>
+        </Section>
+      </div>
 
-      {/* ── RUNNING ORDER ── */}
+      {/* ── RUNNING ORDER — pill straight into the lineup (no heading) ── */}
       {showRunningOrder && (
-        <Section variant="deep" id="order" className="mr-inv-green-glow">
-          <div>
-            <SectionPill num={orderNum} label="The running order" />
-            <h2 style={headlineOnGreen}>How the day unfolds</h2>
-          </div>
-          <div style={{ marginTop: 'clamp(36px, 5vw, 60px)' }}>
+        <Section variant="deep" id="order">
+          <SectionPill num={orderNum} label="The running order" />
+          <div style={{ marginTop: 'clamp(26px, 4vw, 44px)' }}>
             <RunningOrder items={runningOrderItems} />
           </div>
         </Section>
@@ -507,11 +530,10 @@ export default function InvitationPhaseV4({
 
       {/* ── DRESS CODE ── */}
       {showDressCode && (
-        <>
-          <style>{`#dress { background: ${tokens.sand} !important; }`}</style>
-          <Section variant="bone" id="dress" className="mr-inv-sand-glow">
-            <SectionPill num={dressNum} label="Dress code" />
-            <div style={{ marginTop: 'clamp(20px, 3vw, 34px)' }}>
+        <div data-surface="sand">
+          <Section variant="sand" id="dress">
+            <SectionPill num={dressNum} label="Dress code" surface="sand" />
+            <div className="mr-dress-grid">
               <h2 style={{ ...headlineOnSand, margin: 0 }}>
                 {dressHeadingFirst && (
                   <>
@@ -521,12 +543,20 @@ export default function InvitationPhaseV4({
                 )}
                 {dressHeadingLast}
               </h2>
-              <p style={{ maxWidth: '44ch', color: tokens.greenDeep, opacity: 0.85, fontSize: '1.04rem', margin: '30px 0 0', whiteSpace: 'pre-wrap' }}>
-                {settings.dress_code_description}
-              </p>
+              <Prose
+                text={settings.dress_code_description}
+                style={{
+                  maxWidth: '58ch',
+                  fontFamily: tokens.body,
+                  fontWeight: 300,
+                  fontSize: BODY_SIZE,
+                  lineHeight: 1.7,
+                  color: tokens.ink,
+                }}
+              />
             </div>
           </Section>
-        </>
+        </div>
       )}
 
       {/* ── BAND ── */}
@@ -538,7 +568,7 @@ export default function InvitationPhaseV4({
 
       {/* ── GOOD TO KNOW ── */}
       {showGoodToKnow && (
-        <Section variant="deep" id="good-to-know" className="mr-inv-green-glow">
+        <Section variant="deep" id="good-to-know">
           <SectionPill num={goodToKnowNum} label="Good to know" />
           <div className="mr-conc">
               {(settings.stay_page_enabled || settings.accommodation_url) && (
@@ -579,31 +609,31 @@ export default function InvitationPhaseV4({
 
       {/* ── FAQs — sand section, pill-only heading, collapsible accordion (all collapsed) ── */}
       {showFaqs && (
-        <>
-          <style>{`#faqs { background: ${tokens.sand} !important; }`}</style>
-          <Section variant="bone" id="faqs" className="mr-inv-sand-glow">
-            <SectionPill num={faqsNum} label="FAQs" />
-            <div style={{ margin: 'clamp(28px, 4vw, 44px) 0 0', borderBottom: '1px solid rgba(15,67,49,0.22)' }}>
+        <div data-surface="sand">
+          <Section variant="sand" id="faqs">
+            <SectionPill num={faqsNum} label="FAQs" surface="sand" />
+            <div style={{ margin: 'clamp(28px, 4vw, 44px) 0 0', borderBottom: `1px solid ${tokens.inkHairline}` }}>
               {faqs.map(f => (
                 <FaqItem key={f.id} question={f.question} answer={f.answer} />
               ))}
             </div>
           </Section>
-        </>
+        </div>
       )}
 
       {/* ── THE PASS ── */}
-      <Section variant="deep" id="pass" className="mr-inv-green-glow">
+      <Section variant="deep" id="pass">
         <div style={{ marginBottom: 'clamp(34px, 5vw, 52px)' }}>
           <SectionPill num={replyNum} label="The reply" />
           <h2 style={{ ...headlineOnGreen, marginTop: 14 }}>Will you join us?</h2>
           <div
             style={{
               fontFamily: tokens.mono,
-              fontSize: '0.7rem',
-              letterSpacing: '2px',
+              fontWeight: 400,
+              fontSize: '0.78rem',
+              letterSpacing: '0.16em',
               textTransform: 'uppercase',
-              color: tokens.sand,
+              color: tokens.boneSoft,
               marginTop: 14,
             }}
           >
@@ -619,11 +649,12 @@ export default function InvitationPhaseV4({
           venue={settings.venue_name}
           ctaLabel={hasResponded ? 'Update RSVP' : 'Confirm your seats'}
           onCta={openRsvp}
+          hideStub={rsvpOpen}
         />
         {/* Compact response summary — only for households who've already replied,
             shown until they open the form to edit. Sits directly on the green
-            section (bone text); attending = green dot (bone ring for contrast on
-            the green ground), declined = muted sand. */}
+            section (bone text); attending = green dot with a bone ring, declined =
+            sand dot. */}
         {hasResponded && !rsvpOpen && (
           <div style={{ maxWidth: 560, margin: 'clamp(28px, 4vw, 40px) auto 0' }}>
             {guests.map(g => {
@@ -636,7 +667,7 @@ export default function InvitationPhaseV4({
                     alignItems: 'center',
                     gap: 12,
                     padding: '10px 0',
-                    borderTop: `1px solid rgba(246,238,221,0.14)`,
+                    borderTop: `1px solid ${tokens.boneHairline}`,
                     color: tokens.bone,
                     fontFamily: tokens.body,
                   }}
@@ -657,10 +688,10 @@ export default function InvitationPhaseV4({
                     style={{
                       marginLeft: 'auto',
                       fontFamily: tokens.mono,
-                      fontSize: '0.66rem',
-                      letterSpacing: '1.5px',
+                      fontSize: '0.7rem',
+                      letterSpacing: '0.14em',
                       textTransform: 'uppercase',
-                      color: attending ? tokens.bone : tokens.sand,
+                      color: attending ? tokens.bone : tokens.boneSoft,
                     }}
                   >
                     {attending ? 'Attending' : "Can't make it"}
@@ -672,7 +703,7 @@ export default function InvitationPhaseV4({
         )}
         <div id="rsvp-form">
           {rsvpOpen && (
-            <div style={{ marginTop: 'clamp(40px, 6vw, 64px)' }}>
+            <div style={{ marginTop: 'clamp(28px, 4vw, 40px)' }}>
               <RSVPPhase
                 household={household}
                 guests={guests}
@@ -687,22 +718,10 @@ export default function InvitationPhaseV4({
         </div>
       </Section>
 
-      {/* ── FOOTER — couple names only, no sunburst, asymmetric corner glow ── */}
-      <style>{`
-        #inv-footer {
-          background:
-            radial-gradient(70% 80% at 8% 118%, rgba(242,96,60,.42), rgba(242,96,60,0) 60%),
-            radial-gradient(60% 70% at 88% 135%, rgba(142,124,195,.4), rgba(142,124,195,0) 62%),
-            ${tokens.greenDeep} !important;
-        }
-      `}</style>
-      <Section variant="deep" id="inv-footer">
+      {/* ── FOOTER — horizontal wordmark on the canonical footer bloom ── */}
+      <Section variant="deep" id="inv-footer" bloom="footer">
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontFamily: tokens.display, fontWeight: 900, fontSize: 'clamp(2rem, 9vw, 4rem)' }}>
-            <span style={{ color: tokens.violet }}>{name1}</span>{' '}
-            <em style={{ fontStyle: 'italic', color: tokens.persimmon }}>&amp;</em>{' '}
-            <span style={{ color: tokens.violet }}>{name2}</span>
-          </div>
+          <Names fontSize="clamp(2rem, 9vw, 4rem)" />
         </div>
       </Section>
     </div>

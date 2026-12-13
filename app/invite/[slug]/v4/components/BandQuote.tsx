@@ -14,7 +14,9 @@ export default function BandQuote({ src, alt, children, className }: BandQuotePr
       className={className}
       style={{
         position: 'relative',
-        minHeight: '64svh',
+        // On phones a 64svh band turns a landscape photo into a tall sliver (people
+        // cropped off the sides), so cap it relative to the width there.
+        minHeight: 'max(300px, min(64svh, 56vw))',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -29,6 +31,7 @@ export default function BandQuote({ src, alt, children, className }: BandQuotePr
       />
       {/* Natural-colour photo: no overlays, no fades, no glow, no duotone. The only
           treatment is a minimal scrim behind the quote text itself for legibility. */}
+      {children && (
       <q
         style={{
           position: 'relative',
@@ -41,14 +44,15 @@ export default function BandQuote({ src, alt, children, className }: BandQuotePr
           maxWidth: '16ch',
           color: tokens.bone,
           quotes: 'none',
-          // rgba(11,46,34,.55) — minimal scrim behind the text only (not the photo).
-          background: 'rgba(11,46,34,.55)',
+          // Deep Green at 55% — minimal scrim behind the text only (not the photo).
+          background: 'rgba(15,67,49,.55)',
           padding: '0.6em 1.5rem',
           borderRadius: 6,
         }}
       >
         {children}
       </q>
+      )}
     </div>
   );
 }

@@ -28,6 +28,12 @@ export const tokens = {
   violet: '#8E7CC3',
   sand: SAND,
 
+  // Alpha tints of the core colours (BRAND §2 surface roles). Not new colours.
+  boneSoft: 'rgba(246,238,221,.75)', // --text-soft on Deep Green (6.22:1)
+  inkSoft: 'rgba(11,33,24,.7)', // --text-soft on Bone (5.87:1); on Sand use full Ink
+  boneHairline: 'rgba(246,238,221,.16)', // --hairline on Deep Green
+  inkHairline: 'rgba(11,33,24,.14)', // --hairline on Sand / Bone
+
   display: 'var(--font-fraunces), serif',
   grotesque: 'var(--font-bricolage), sans-serif',
   mono: 'var(--font-dm-mono), monospace',

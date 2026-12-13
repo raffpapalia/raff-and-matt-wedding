@@ -202,6 +202,13 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
     }));
   };
 
+  // Only the free-text note ("Any message for us?", the textarea question) is asked
+  // of everyone. Every other custom question (song, room plans, …) only appears
+  // once someone in the household has said they're coming.
+  const anyoneAttending =
+    Object.values(formData).some(d => d.attending === true) || plusOnes.some(p => p.attending);
+  const visibleQuestions = questions.filter(q => anyoneAttending || q.question_type === 'textarea');
+
   const setQuestionAnswer = (questionId: string, value: string) =>
     setQuestionAnswers(prev => ({ ...prev, [questionId]: value }));
 
@@ -239,7 +246,8 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
       }));
 
       // Build custom answers — skip blanks; song type needs both fields present
-      const custom_answers = questions
+      // Only answers to questions the guest can currently see are sent.
+      const custom_answers = visibleQuestions
         .map(q => {
           const raw = (questionAnswers[q.id] ?? '').trim();
           if (!raw) return null;
@@ -367,17 +375,17 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
                 <div className="rv-pill-row" style={{ marginBottom: 16 }}>
                   <button
                     type="button"
-                    onClick={() => handleHasDietaryChange(guest.id, false)}
-                    className={`rv-pill rv-pill-sm ${!formData[guest.id].hasDietary ? 'is-active' : ''}`}
+                    onClick={() => handleHasDietaryChange(guest.id, true)}
+                    className={`rv-pill ${formData[guest.id].hasDietary ? 'is-active' : ''}`}
                   >
-                    No
+                    Yes
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleHasDietaryChange(guest.id, true)}
-                    className={`rv-pill rv-pill-sm ${formData[guest.id].hasDietary ? 'is-active' : ''}`}
+                    onClick={() => handleHasDietaryChange(guest.id, false)}
+                    className={`rv-pill ${!formData[guest.id].hasDietary ? 'is-active' : ''}`}
                   >
-                    Yes
+                    No
                   </button>
                 </div>
 
@@ -475,17 +483,17 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
                     <div className="rv-pill-row" style={{ marginBottom: 10 }}>
                       <button
                         type="button"
-                        onClick={() => handlePlusOneChange(plusOne.id, 'hasDietary', false)}
-                        className={`rv-pill rv-pill-sm ${!plusOne.hasDietary ? 'is-active' : ''}`}
-                      >
-                        No
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => handlePlusOneChange(plusOne.id, 'hasDietary', true)}
                         className={`rv-pill rv-pill-sm ${plusOne.hasDietary ? 'is-active' : ''}`}
                       >
                         Yes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePlusOneChange(plusOne.id, 'hasDietary', false)}
+                        className={`rv-pill rv-pill-sm ${!plusOne.hasDietary ? 'is-active' : ''}`}
+                      >
+                        No
                       </button>
                     </div>
 
@@ -530,10 +538,10 @@ export default function RSVPPhase({ household, guests, questions, existingAnswer
         )}
 
         {/* Custom Questions */}
-        {questions.length > 0 && (
+        {visibleQuestions.length > 0 && (
           <div className="rv-divider" style={{ marginBottom: 'clamp(24px, 4vw, 32px)' }}>
-            {questions.map((q, qi) => (
-              <div key={q.id} style={{ marginBottom: qi < questions.length - 1 ? 28 : 0 }}>
+            {visibleQuestions.map((q, qi) => (
+              <div key={q.id} style={{ marginBottom: qi < visibleQuestions.length - 1 ? 28 : 0 }}>
                 <p className="rv-label">{q.question_text}</p>
 
                 {q.question_type === 'text' && (

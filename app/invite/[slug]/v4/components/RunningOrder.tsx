@@ -13,41 +13,50 @@ interface RunningOrderProps {
   items: RunningOrderItem[];
 }
 
-// "How the night unfolds" lineup — one .mr-act row per item, read left-to-right
-// as TIME · LABEL (time in persimmon, leading) rather than a separate
-// right-aligned time column.
+// Running order on Deep Green — one .mr-act row per item. The heading reads
+// TIME · LABEL as one line of text, so on a narrow screen the label wraps word
+// by word instead of the dot being left dangling. On wide screens (.mr-act-grid,
+// design.css) the note sits in a second column beside the heading so the row
+// fills the width; on phones it stacks underneath.
 export default function RunningOrder({ items }: RunningOrderProps) {
   return (
     <div>
       {items.map((item, i) => (
         <Reveal key={i} className="mr-act">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: tokens.display, fontWeight: 900, fontSize: 'clamp(1.8rem, 6.2vw, 3.2rem)', color: tokens.persimmon, lineHeight: 1, whiteSpace: 'nowrap' }}>
-                {formatDisplayTime(item.time)}
+          <div className="mr-act-grid">
+            <h3
+              style={{
+                margin: 0,
+                fontFamily: tokens.display,
+                fontVariationSettings: '"opsz" 144',
+                fontWeight: 600,
+                fontSize: 'clamp(1.6rem, 5.4vw, 2.6rem)',
+                lineHeight: 1.08,
+                color: tokens.sand,
+              }}
+            >
+              <span style={{ whiteSpace: 'nowrap' }}>
+                <span style={{ fontWeight: 900, color: tokens.persimmon }}>{formatDisplayTime(item.time)}</span>
+                <span aria-hidden="true" style={{ fontWeight: 900, color: tokens.violet }}>&nbsp;·&nbsp;</span>
               </span>
-              <span style={{ fontFamily: tokens.display, fontWeight: 900, fontSize: 'clamp(1.8rem, 6.2vw, 3.2rem)', color: tokens.violet, lineHeight: 1 }}>
-                ·
-              </span>
-              <span style={{ fontFamily: tokens.display, fontWeight: 600, fontSize: 'clamp(1.5rem, 5.4vw, 2.8rem)', lineHeight: 1, color: tokens.sand }}>
-                {item.name}
-              </span>
-            </div>
+              {item.name}
+            </h3>
             {item.note && (
-              <span
+              <p
                 style={{
-                  display: 'block',
+                  margin: 0,
                   fontFamily: tokens.body,
                   fontWeight: 300,
-                  fontSize: '0.82rem',
-                  color: tokens.sand,
-                  opacity: 0.75,
-                  marginTop: 6,
-                  maxWidth: '34ch',
+                  fontSize: 'clamp(1rem, 1.25vw, 1.125rem)',
+                  lineHeight: 1.6,
+                  color: tokens.boneSoft,
+                  maxWidth: '54ch',
+                  // Keep the line breaks typed into the admin schedule description.
+                  whiteSpace: 'pre-line',
                 }}
               >
                 {item.note}
-              </span>
+              </p>
             )}
           </div>
         </Reveal>
