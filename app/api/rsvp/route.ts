@@ -1,7 +1,8 @@
 import { supabaseServer, getCurrentPhase, getSettings, type PhaseName } from '@/lib/supabase';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { sendHouseholdEmail, type EmailTemplate } from '@/lib/email/sendEmail';
 import { sendHouseholdSms, type SmsTemplate } from '@/lib/sms/sendSms';
+import { LIMITS, withinRateLimit } from '@/lib/rateLimit';
 
 // Guest RSVP endpoint (public, called by the RSVP form on /invite/[slug]).
 //
@@ -145,6 +146,12 @@ async function sendRsvpConfirmationToHousehold(householdId: string, isFirstSubmi
 }
 
 export async function POST(request: NextRequest) {
+  if (!(await withinRateLimit(request, LIMITS.rsvp))) {
+    return NextResponse.json(
+      { error: 'Too many attempts. Please wait a few minutes and try again.' },
+      { status: 429 }
+    );
+  }
   try {
     let body: unknown;
     try {
@@ -310,34 +317,39 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Confirmation messages, capped per household per day ──
-    // Sent after the save has fully succeeded; failures are logged, never shown.
-    try {
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { count: sentToday } = await supabaseServer
-        .from('rsvp_submissions')
-        .select('id', { count: 'exact', head: true })
-        .eq('household_id', household.id)
-        .eq('messages_sent', true)
-        .gte('submitted_at', since);
-      const withinCap = (sentToday ?? 0) < MAX_MESSAGE_SENDS_PER_DAY;
+    // Runs after the response has gone back (after()), so the guest sees "You're
+    // on the list" straight away instead of waiting ~10s for email + SMS. Only
+    // reached once the save has fully succeeded; failures are logged, never shown.
+    const householdId = household.id;
+    after(async () => {
+      try {
+        const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const { count: sentToday } = await supabaseServer
+          .from('rsvp_submissions')
+          .select('id', { count: 'exact', head: true })
+          .eq('household_id', householdId)
+          .eq('messages_sent', true)
+          .gte('submitted_at', since);
+        const withinCap = (sentToday ?? 0) < MAX_MESSAGE_SENDS_PER_DAY;
 
-      const { data: submission } = await supabaseServer
-        .from('rsvp_submissions')
-        .insert({ household_id: household.id, is_first_submission: isFirstSubmission, messages_sent: withinCap })
-        .select('id')
-        .single();
+        const { data: submission } = await supabaseServer
+          .from('rsvp_submissions')
+          .insert({ household_id: householdId, is_first_submission: isFirstSubmission, messages_sent: withinCap })
+          .select('id')
+          .single();
 
-      if (withinCap) {
-        await sendRsvpConfirmationToHousehold(household.id, isFirstSubmission);
-      } else {
-        console.warn('[RSVP API] Daily message cap reached; saved without sending', {
-          household: household.id,
-          submission: submission?.id,
-        });
+        if (withinCap) {
+          await sendRsvpConfirmationToHousehold(householdId, isFirstSubmission);
+        } else {
+          console.warn('[RSVP API] Daily message cap reached; saved without sending', {
+            household: householdId,
+            submission: submission?.id,
+          });
+        }
+      } catch (err) {
+        console.error('[RSVP API] Confirmation send failed:', err);
       }
-    } catch (err) {
-      console.error('[RSVP API] Confirmation send failed:', err);
-    }
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {
