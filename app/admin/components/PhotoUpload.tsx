@@ -26,9 +26,13 @@ interface PhotoUploadProps {
   // Called when the crop step is cancelled (e.g. so a list can drop the empty
   // slot it made for a dropped photo).
   onCropCancel?: () => void;
+  // Thumbnail-tile mode for photo grids: no visible label, a fixed-height
+  // cover-cropped preview that fills its container, and no "Remove" link (the
+  // grid supplies its own controls). Off by default; other callers are unchanged.
+  compact?: boolean;
 }
 
-export default function PhotoUpload({ value, onChange, aspectRatio, label, uploadPathPrefix, aspectOptions, pendingFile, onPendingFileHandled, onCropCancel }: PhotoUploadProps) {
+export default function PhotoUpload({ value, onChange, aspectRatio, label, uploadPathPrefix, aspectOptions, pendingFile, onPendingFileHandled, onCropCancel, compact = false }: PhotoUploadProps) {
   const cropper = usePhotoCropper();
   // Click to pick a file, or drag a photo (from Photos, Finder, …) onto the box.
   const { isDragging, dropProps } = usePhotoDrop(cropper.loadFile, cropper.setError);
@@ -104,10 +108,38 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
   };
 
   return (
-    <div className="space-y-3 text-sm text-admin-ink">
-      <p>{label}</p>
+    <div className={`${compact ? '' : 'space-y-3 '}text-sm text-admin-ink`}>
+      {compact ? null : <p>{label}</p>}
 
-      {value ? (
+      {value && compact ? (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => cropper.fileInputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') cropper.fileInputRef.current?.click();
+          }}
+          {...dropProps}
+          title="Click or drop a photo to replace"
+          aria-label={`${label}: click to replace`}
+          className={`group relative h-24 w-full cursor-pointer overflow-hidden rounded-xl border bg-admin-ink/5 ${
+            isDragging ? 'border-admin-green ring-2 ring-admin-green/40' : 'border-admin-sand/30'
+          }`}
+        >
+          <img src={value} alt={label} className="h-full w-full object-cover" />
+          <div
+            className={`absolute inset-0 flex items-center justify-center transition ${
+              isDragging
+                ? 'bg-black/50 opacity-100'
+                : 'bg-black/0 opacity-0 group-hover:bg-black/50 group-hover:opacity-100'
+            }`}
+          >
+            <span className="rounded-full bg-admin-green px-3 py-1 text-xs font-semibold text-admin-bone">
+              {isDragging ? 'Drop' : 'Change'}
+            </span>
+          </div>
+        </div>
+      ) : value ? (
         <div className="space-y-2">
           <div
             role="button"
@@ -157,16 +189,19 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
             if (e.key === 'Enter' || e.key === ' ') cropper.fileInputRef.current?.click();
           }}
           {...dropProps}
-          className={`flex w-full max-w-md cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-3 text-center transition ${
+          aria-label={compact ? `${label}: upload` : undefined}
+          className={`flex w-full cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed px-3 text-center transition ${
+            compact ? 'h-24 rounded-xl' : 'max-w-md rounded-2xl'
+          } ${
             isDragging
               ? 'border-admin-green bg-admin-green/10 text-admin-green'
               : 'border-admin-ink/25 text-admin-ink/60 hover:border-admin-green/60'
           }`}
-          style={{ aspectRatio }}
+          style={compact ? undefined : { aspectRatio }}
         >
           <UploadIcon />
-          <span className="text-sm">{isDragging ? 'Drop to upload' : 'Upload photo'}</span>
-          {!isDragging ? <span className="text-xs text-admin-ink/45">or drag one here</span> : null}
+          <span className={compact ? 'text-xs' : 'text-sm'}>{isDragging ? 'Drop to upload' : 'Upload photo'}</span>
+          {!isDragging && !compact ? <span className="text-xs text-admin-ink/45">or drag one here</span> : null}
         </div>
       )}
 

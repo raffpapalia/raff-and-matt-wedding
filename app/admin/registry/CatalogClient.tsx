@@ -11,6 +11,9 @@ const TRAVEL_PHOTO_SHAPES: AspectOption[] = [
   { label: 'Portrait', ratio: 3 / 4 },
 ];
 
+// Travel photos shown before "Show all" — about one row on a wide screen.
+const TRAVEL_PREVIEW_COUNT = 7;
+
 // Funds and items share a single client component because they're two views of
 // the same catalogue and the couple edits them together. Form conventions match
 // FaqsClient: local FormState, a generic setField, a modal over a dark panel,
@@ -110,6 +113,7 @@ export default function CatalogClient({
   const [settings, setSettings] = useState(initialSettings);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [travelExpanded, setTravelExpanded] = useState(false);
 
   const [fundOpen, setFundOpen] = useState(false);
   const [fundEditingId, setFundEditingId] = useState<string | null>(null);
@@ -439,15 +443,27 @@ export default function CatalogClient({
           </label>
 
           <div className="space-y-3">
-            <span className="block text-xs uppercase tracking-[0.25em] text-admin-ink/50">Travel photos</span>
+            <span className="block text-xs uppercase tracking-[0.25em] text-admin-ink/50">
+              Travel photos ({settings.registry_travel_photos.filter(Boolean).length})
+            </span>
             <p className="text-xs text-admin-ink/60">
-              Landscape or portrait: choose the shape when you crop (it starts on whichever suits the photo). Each
-              photo shows at its own shape on the registry page.
+              Click a photo to replace it. Landscape or portrait: choose the shape when you crop (it starts on
+              whichever suits the photo). Each photo shows at its own shape on the registry page; the thumbnails here
+              are just trimmed to fit the grid. Arrows change the order guests see.
             </p>
-            {settings.registry_travel_photos.map((photo, i) => (
-              <div key={i} className="flex items-start gap-3 rounded-2xl border border-admin-sand/30 bg-white p-3">
-                <div className="w-40 shrink-0">
+            {/* Compact grid rather than one row per photo, and collapsed to the
+                first few by default, so a long strip doesn't push the rest of
+                the page out of reach. */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+              {settings.registry_travel_photos.map((photo, i) => (
+                <div
+                  key={i}
+                  className={`rounded-2xl border border-admin-sand/30 bg-white p-2 ${
+                    !travelExpanded && i >= TRAVEL_PREVIEW_COUNT ? 'hidden' : ''
+                  }`}
+                >
                   <PhotoUpload
+                    compact
                     value={photo || null}
                     onChange={url => updateTravelPhoto(i, url)}
                     aspectRatio={4 / 3}
@@ -455,41 +471,60 @@ export default function CatalogClient({
                     label={`Photo ${i + 1}`}
                     uploadPathPrefix="registry/travel"
                   />
+                  <div className="mt-2 flex items-center gap-1">
+                    <span className="mr-auto pl-1 text-xs text-admin-ink/50">{i + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => moveTravelPhoto(i, -1)}
+                      disabled={i === 0}
+                      aria-label={`Move photo ${i + 1} earlier`}
+                      className="rounded-full border border-admin-sand/40 px-2 py-0.5 text-xs text-admin-ink/70 transition hover:border-admin-green/40 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveTravelPhoto(i, 1)}
+                      disabled={i === settings.registry_travel_photos.length - 1}
+                      aria-label={`Move photo ${i + 1} later`}
+                      className="rounded-full border border-admin-sand/40 px-2 py-0.5 text-xs text-admin-ink/70 transition hover:border-admin-green/40 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeTravelPhoto(i)}
+                      aria-label={`Remove photo ${i + 1}`}
+                      className="rounded-full border border-admin-persimmon/40 px-2 py-0.5 text-xs text-admin-persimmon transition hover:bg-admin-persimmon/10"
+                    >
+                      ✕
+                    </button>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-2 pt-6">
-                  <button
-                    type="button"
-                    onClick={() => moveTravelPhoto(i, -1)}
-                    disabled={i === 0}
-                    className="rounded-full border border-admin-sand/40 px-3 py-1 text-xs text-admin-ink/70 transition hover:border-admin-green/40 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveTravelPhoto(i, 1)}
-                    disabled={i === settings.registry_travel_photos.length - 1}
-                    className="rounded-full border border-admin-sand/40 px-3 py-1 text-xs text-admin-ink/70 transition hover:border-admin-green/40 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeTravelPhoto(i)}
-                    className="rounded-full border border-admin-persimmon/40 px-3 py-1 text-xs text-admin-persimmon transition hover:bg-admin-persimmon/10"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={addTravelPhoto}
-              className="rounded-full border border-admin-sand/40 bg-white px-4 py-2 text-sm text-admin-ink/80 transition hover:border-admin-green/40 hover:text-admin-green"
-            >
-              + Add photo
-            </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  // Expand so the new empty slot (added at the end) is visible.
+                  setTravelExpanded(true);
+                  addTravelPhoto();
+                }}
+                className="flex min-h-24 items-center justify-center rounded-2xl border-2 border-dashed border-admin-ink/25 bg-white text-sm text-admin-ink/70 transition hover:border-admin-green/60 hover:text-admin-green"
+              >
+                + Add photo
+              </button>
+            </div>
+            {settings.registry_travel_photos.length > TRAVEL_PREVIEW_COUNT && (
+              <button
+                type="button"
+                onClick={() => setTravelExpanded(v => !v)}
+                className="rounded-full border border-admin-sand/40 bg-white px-4 py-2 text-sm text-admin-ink/80 transition hover:border-admin-green/40 hover:text-admin-green"
+              >
+                {travelExpanded
+                  ? 'Show fewer photos'
+                  : `Show all ${settings.registry_travel_photos.length} photos`}
+              </button>
+            )}
           </div>
         </div>
 
