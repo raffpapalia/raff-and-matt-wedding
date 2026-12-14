@@ -9,7 +9,7 @@ interface TicketProps {
   time: string;
   venue: string;
   // Stub CTA — label and handler are owned by the parent so it can read the
-  // household's response status ("Confirm your seats" vs "Update RSVP") and
+  // household's response status ("Confirm your spot" vs "Update RSVP") and
   // reveal/scroll to the RSVP form.
   ctaLabel: string;
   onCta: () => void;
@@ -34,7 +34,7 @@ const metaValueStyle: React.CSSProperties = {
 
 // "ADMIT TWO" perforated ticket — the RSVP centrepiece. The body holds the
 // admit/household/date/time/venue facts; below a perforation row sits the stub,
-// whose only content is the full-width "Confirm your seats" CTA (the standard
+// whose only content is the full-width "Confirm your spot" CTA (the standard
 // persimmon button) that jumps to the RSVP form. "Please reply by" lives outside
 // this card (InvitationPhaseV4).
 export default function Ticket({ serial, admits, household, date, time, venue, ctaLabel, onCta, hideStub = false }: TicketProps) {

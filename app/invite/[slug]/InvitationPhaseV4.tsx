@@ -650,7 +650,7 @@ export default function InvitationPhaseV4({
           date={formatShortWeekday(settings.wedding_date)}
           time={formatDisplayTime(settings.wedding_time)}
           venue={settings.venue_name}
-          ctaLabel={hasResponded ? 'Update RSVP' : 'Confirm your seats'}
+          ctaLabel={hasResponded ? 'Update RSVP' : 'Confirm your spot'}
           onCta={openRsvp}
           hideStub={rsvpOpen}
         />
