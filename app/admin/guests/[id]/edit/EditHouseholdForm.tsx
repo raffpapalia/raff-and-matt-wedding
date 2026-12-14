@@ -321,6 +321,7 @@ export default function EditHouseholdForm({
     Array.from({ length: initialGuestErrors(initial).length }, () => [])
   );
   const [error, setError] = useState('');
+  const [afterWeddingOpen, setAfterWeddingOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const [personalSuggest, setPersonalSuggest] = useState<SuggestState>(SUGGEST_IDLE);
@@ -900,16 +901,42 @@ export default function EditHouseholdForm({
 
         {/* Section 5: After the Wedding */}
         <section className="space-y-6 rounded-3xl border border-admin-sand/30 bg-admin-sand/10 p-6">
-          <div className="space-y-2">
-            <p className="text-xs uppercase tracking-[0.3em] text-admin-ink/50">Filled in after the wedding</p>
-            <SectionHeading title="After the wedding" />
-            {thankYouPhotoFilled && thankYouMessageFilled ? (
-              <p className="text-sm text-admin-green">✓ Thank you page complete</p>
-            ) : thankYouPhotoFilled || thankYouMessageFilled ? (
-              <p className="text-sm text-admin-warning">⚠ Thank you page partially complete</p>
-            ) : null}
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-2">
+              <p className="text-xs uppercase tracking-[0.3em] text-admin-ink/50">Filled in after the wedding</p>
+              <SectionHeading title="After the wedding" />
+              {thankYouPhotoFilled && thankYouMessageFilled ? (
+                <p className="text-sm text-admin-green">✓ Thank you page complete</p>
+              ) : thankYouPhotoFilled || thankYouMessageFilled ? (
+                <p className="text-sm text-admin-warning">⚠ Thank you page partially complete</p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setAfterWeddingOpen(open => !open)}
+              aria-expanded={afterWeddingOpen}
+              aria-controls="after-wedding-fields"
+              aria-label={afterWeddingOpen ? 'Collapse after the wedding' : 'Expand after the wedding'}
+              title={afterWeddingOpen ? 'Collapse' : 'Expand'}
+              className="shrink-0 rounded-full border border-admin-sand/40 bg-white p-2 text-admin-ink/60 transition hover:border-admin-green/40 hover:text-admin-green"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={`h-4 w-4 transition-transform ${afterWeddingOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              >
+                <path d="M5 8l5 5 5-5" />
+              </svg>
+            </button>
           </div>
 
+          {/* Collapsed by default: it's only needed after the wedding. */}
+          <div id="after-wedding-fields" className={afterWeddingOpen ? 'space-y-6' : 'hidden'}>
           {giftsReceived.length > 0 && (
             <div className="space-y-2 rounded-2xl border border-admin-sand/30 bg-white p-4">
               <p className="text-xs uppercase tracking-[0.25em] text-admin-ink/50">
@@ -968,6 +995,7 @@ export default function EditHouseholdForm({
               onReplace={(text) => { setThankYouMessage(text); setThankYouSuggest(SUGGEST_IDLE); }}
               onAppend={(text) => { setThankYouMessage(prev => prev.trim() ? `${prev.trim()}\n\n${text}` : text); setThankYouSuggest(SUGGEST_IDLE); }}
             />
+          </div>
           </div>
         </section>
 

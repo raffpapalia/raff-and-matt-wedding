@@ -11,8 +11,11 @@ const PERSONAL_PHOTO_SHAPES: AspectOption[] = [
   { label: 'Portrait', ratio: 3 / 4 },
 ];
 
+// Photos shown before "Show all"; with "+ Add photo" they fill one row at the widest size.
+const PREVIEW_COUNT = 5;
+
 const smallButton =
-  'rounded-full border border-admin-sand/40 px-3 py-1 text-xs text-admin-ink/70 transition hover:border-admin-green/40 disabled:cursor-not-allowed disabled:opacity-40';
+  'rounded-full border border-admin-sand/40 px-2 py-0.5 text-xs text-admin-ink/70 transition hover:border-admin-green/40 disabled:cursor-not-allowed disabled:opacity-40';
 
 // The household's "A note for you" photos: an ordered list of crop-and-upload
 // slots, the same pattern as the registry's travel photos. Each slot crops to
@@ -31,6 +34,7 @@ export default function PersonalPhotosField({
 }) {
   const [pending, setPending] = useState<{ index: number; file: File } | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const clearPending = useCallback(() => setPending(null), []);
 
@@ -41,6 +45,8 @@ export default function PersonalPhotosField({
       return;
     }
     setAddError(null);
+    // Expand so the new slot (and its crop step, which lives inside it) isn't hidden.
+    setExpanded(true);
     setPending({ index: photos.length, file });
     onChange([...photos, '']);
   };
@@ -61,12 +67,21 @@ export default function PersonalPhotosField({
       <p className="text-xs text-admin-ink/60">
         Shown with their personal message in &ldquo;A note for you&rdquo; on the invitation. Add as many as you like
         (up to {MAX_PERSONAL_PHOTOS}); guests swipe through them in this order. Choose landscape or portrait when you
-        crop, and zoom to frame it. Each photo shows at its own shape.
+        crop, and zoom to frame it. Each photo shows at its own shape on the invitation; the thumbnails here are just
+        trimmed to fit the grid. Click a photo to replace it.
       </p>
-      {photos.map((photo, i) => (
-        <div key={i} className="flex items-start gap-3 rounded-2xl border border-admin-sand/30 bg-white p-3">
-          <div className="w-40 shrink-0">
+      {/* Compact grid (same as the registry's travel photos) rather than one
+          row per photo, collapsed to the first few so the form stays short. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        {photos.map((photo, i) => (
+          <div
+            key={i}
+            className={`rounded-2xl border border-admin-sand/30 bg-white p-2 ${
+              !expanded && i >= PREVIEW_COUNT ? 'hidden' : ''
+            }`}
+          >
             <PhotoUpload
+              compact
               value={photo || null}
               onChange={url => update(i, url)}
               aspectRatio={4 / 3}
@@ -79,52 +94,67 @@ export default function PersonalPhotosField({
                 if (!photo) remove(i);
               }}
             />
+            <div className="mt-2 flex items-center gap-1">
+              <span className="mr-auto pl-1 text-xs text-admin-ink/50">{i + 1}</span>
+              <button
+                type="button"
+                onClick={() => move(i, -1)}
+                disabled={i === 0}
+                className={smallButton}
+                aria-label={`Move photo ${i + 1} earlier`}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                onClick={() => move(i, 1)}
+                disabled={i === photos.length - 1}
+                className={smallButton}
+                aria-label={`Move photo ${i + 1} later`}
+              >
+                →
+              </button>
+              <button
+                type="button"
+                onClick={() => remove(i)}
+                aria-label={`Remove photo ${i + 1}`}
+                className="rounded-full border border-admin-persimmon/40 px-2 py-0.5 text-xs text-admin-persimmon transition hover:bg-admin-persimmon/10"
+              >
+                ✕
+              </button>
+            </div>
           </div>
-          <div className="flex flex-col gap-2 pt-6">
-            <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className={smallButton} aria-label={`Move photo ${i + 1} up`}>
-              ↑
-            </button>
-            <button
-              type="button"
-              onClick={() => move(i, 1)}
-              disabled={i === photos.length - 1}
-              className={smallButton}
-              aria-label={`Move photo ${i + 1} down`}
-            >
-              ↓
-            </button>
-            <button
-              type="button"
-              onClick={() => remove(i)}
-              className="rounded-full border border-admin-persimmon/40 px-3 py-1 text-xs text-admin-persimmon transition hover:bg-admin-persimmon/10"
-            >
-              Remove
-            </button>
-          </div>
-        </div>
-      ))}
-      {photos.length < MAX_PERSONAL_PHOTOS ? (
-        <button
-          type="button"
-          {...dropProps}
-          onClick={() => fileInputRef.current?.click()}
-          className={`flex w-full max-w-md items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-4 py-5 text-sm transition ${
-            isDragging
-              ? 'border-admin-green bg-admin-green/10 text-admin-green'
-              : 'border-admin-ink/25 bg-white text-admin-ink/70 hover:border-admin-green/60 hover:text-admin-green'
-          }`}
-        >
-          <UploadIcon />
-          <span className="text-left">
+        ))}
+        {photos.length < MAX_PERSONAL_PHOTOS ? (
+          <button
+            type="button"
+            {...dropProps}
+            onClick={() => fileInputRef.current?.click()}
+            className={`flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-2 py-3 text-center text-sm transition ${
+              isDragging
+                ? 'border-admin-green bg-admin-green/10 text-admin-green'
+                : 'border-admin-ink/25 bg-white text-admin-ink/70 hover:border-admin-green/60 hover:text-admin-green'
+            }`}
+          >
+            <UploadIcon />
             {isDragging ? (
-              'Drop to add this photo'
+              <span>Drop to add</span>
             ) : (
               <>
-                + Add photo
-                <span className="block text-xs text-admin-ink/45">or drag one here from Photos or Finder</span>
+                <span>+ Add photo</span>
+                <span className="text-xs text-admin-ink/45">or drag one here</span>
               </>
             )}
-          </span>
+          </button>
+        ) : null}
+      </div>
+      {photos.length > PREVIEW_COUNT ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(v => !v)}
+          className="rounded-full border border-admin-sand/40 bg-white px-4 py-2 text-sm text-admin-ink/80 transition hover:border-admin-green/40 hover:text-admin-green"
+        >
+          {expanded ? 'Show fewer photos' : `Show all ${photos.length} photos`}
         </button>
       ) : null}
       <input
