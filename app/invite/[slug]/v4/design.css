@@ -220,6 +220,7 @@
 }
 .mr-v4 .mr-carousel-item {
   --carousel-height: clamp(280px, 30vw, 420px);
+  position: relative;
   flex: 0 0 auto;
   height: var(--carousel-height);
   min-width: calc(var(--carousel-height) * 0.75);
@@ -271,6 +272,134 @@
 .mr-v4 .mr-carousel-dot:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
+}
+/* Tap target over each photo that opens the full-screen viewer. The item clips
+   its corners, so the focus ring sits inside the photo's edge. */
+.mr-v4 .mr-carousel-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: zoom-in;
+}
+.mr-v4 .mr-carousel-open:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -4px;
+}
+
+/* Full-screen photo viewer (PhotoLightbox.tsx). An Ink surface, so the
+   controls are ghost buttons on dark (Bone 45% border, Bone icon) with a Bone
+   focus ring, and the counter is a DM Mono meta label in Bone 75%. */
+.mr-v4 .mr-lightbox {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: calc(76px + env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom));
+  border: 0;
+  background: transparent;
+  color: var(--bone);
+  overflow: hidden;
+}
+.mr-v4 .mr-lightbox[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: mr-lightbox-in 0.22s ease-out;
+}
+.mr-v4 .mr-lightbox::backdrop {
+  background: rgba(11, 33, 24, 0.94);
+}
+/* Never larger than the photo really is (width/height auto), so small
+   originals aren't stretched; otherwise it fits the space between the controls. */
+.mr-v4 .mr-lightbox__img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 14px;
+  object-fit: contain;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mr-v4 .mr-lightbox__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid rgba(246, 238, 221, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bone);
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s, opacity 0.2s;
+  touch-action: manipulation;
+}
+.mr-v4 .mr-lightbox__btn:hover:not(:disabled) {
+  border-color: var(--bone);
+  background: rgba(246, 238, 221, 0.08);
+}
+.mr-v4 .mr-lightbox__btn:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 3px;
+}
+.mr-v4 .mr-lightbox__btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.mr-v4 .mr-lightbox__close {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 16px;
+}
+.mr-v4 .mr-lightbox__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+.mr-v4 .mr-lightbox__count {
+  min-width: 64px;
+  margin: 0;
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-align: center;
+  color: rgba(246, 238, 221, 0.75);
+}
+@media (min-width: 720px) {
+  .mr-v4 .mr-lightbox {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .mr-v4 .mr-lightbox__close {
+    top: 24px;
+    right: 24px;
+  }
+}
+@keyframes mr-lightbox-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mr-v4 .mr-lightbox[open] {
+    animation: none;
+  }
+}
+/* Keep the page behind from scrolling while the viewer is open. */
+html:has(.mr-lightbox[open]) {
+  overflow: hidden;
 }
 
 /* Running order (lineup of acts) — time-then-label flex row, not a 3-col grid */

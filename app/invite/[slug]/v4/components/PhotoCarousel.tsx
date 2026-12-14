@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import PhotoLightbox from './PhotoLightbox';
 
 interface PhotoCarouselProps {
   photos: string[];
@@ -28,6 +29,9 @@ export default function PhotoCarousel({ photos, label, centred = false }: PhotoC
   const [overflows, setOverflows] = useState(false);
   // Images set the strip's width as they load, so each load re-measures too.
   const measureRef = useRef<() => void>(() => {});
+  // The photo open in the full-screen viewer, or null.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const lastViewed = useRef(0);
 
   useEffect(() => {
     const strip = stripRef.current;
@@ -77,9 +81,34 @@ export default function PhotoCarousel({ photos, label, centred = false }: PhotoC
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo} alt="" loading={i === 0 ? 'eager' : 'lazy'} onLoad={() => measureRef.current()} />
+            {/* Covers the photo; swiping the strip still scrolls through it. */}
+            <button
+              type="button"
+              className="mr-carousel-open"
+              aria-haspopup="dialog"
+              aria-label={`Enlarge photo ${i + 1} of ${photos.length}`}
+              onClick={() => {
+                lastViewed.current = i;
+                setViewing(i);
+              }}
+            />
           </div>
         ))}
       </div>
+      <PhotoLightbox
+        photos={photos}
+        index={viewing}
+        label={label}
+        onNavigate={i => {
+          lastViewed.current = i;
+          setViewing(i);
+        }}
+        onClose={() => {
+          setViewing(null);
+          // Leave the strip on the photo they were last looking at.
+          itemRefs.current[lastViewed.current]?.scrollIntoView({ inline: 'start', block: 'nearest' });
+        }}
+      />
       {photos.length > 1 && overflows && (
         <div className="mr-carousel-dots" role="tablist" aria-label={label}>
           {photos.map((_, i) => (
