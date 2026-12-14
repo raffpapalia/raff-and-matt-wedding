@@ -640,33 +640,6 @@ export default function EditHouseholdForm({
               <option value={2}>2 additional guests</option>
             </select>
           </label>
-
-          <div className="space-y-2">
-            <label className={labelClass}>
-              Personal message
-              <textarea
-                value={personalMessage}
-                onChange={(event) => setPersonalMessage(event.target.value)}
-                rows={4}
-                className={fieldClass}
-                placeholder="Message for the household, optional."
-              />
-              <span className={`block ${helperClass}`}>Shown on their invitation page</span>
-            </label>
-            <button
-              type="button"
-              onClick={() => requestSuggestion('personal_message', personalMessage, setPersonalSuggest)}
-              disabled={personalSuggest.loading}
-              className="text-xs text-admin-ink/45 transition hover:text-admin-green disabled:opacity-50"
-            >
-              {personalSuggest.loading ? 'Generating…' : '✨ Suggest a rewrite'}
-            </button>
-            <SuggestionPanel
-              state={personalSuggest}
-              onReplace={(text) => { setPersonalMessage(text); setPersonalSuggest(SUGGEST_IDLE); }}
-              onAppend={(text) => { setPersonalMessage(prev => prev.trim() ? `${prev.trim()}\n\n${text}` : text); setPersonalSuggest(SUGGEST_IDLE); }}
-            />
-          </div>
         </section>
 
         <SectionDivider />
@@ -841,9 +814,42 @@ export default function EditHouseholdForm({
 
         <SectionDivider />
 
-        {/* Section 3: Invitation photos */}
-        <section className="space-y-4">
-          <SectionHeading title="Invitation photos" />
+        {/* Section 3: Just for You (personal message + photos) */}
+        <section className="space-y-6">
+          <div className="space-y-2">
+            <SectionHeading title="Just for You" />
+            <p className="text-xs text-admin-ink/60">
+              A personal message and photos for this household, shown together in &ldquo;Just for You&rdquo; on their
+              invitation. Both are optional; if neither is filled in, the section doesn&rsquo;t appear.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label className={labelClass}>
+              Personal message
+              <textarea
+                value={personalMessage}
+                onChange={(event) => setPersonalMessage(event.target.value)}
+                rows={4}
+                className={fieldClass}
+                placeholder="Message for the household, optional."
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => requestSuggestion('personal_message', personalMessage, setPersonalSuggest)}
+              disabled={personalSuggest.loading}
+              className="text-xs text-admin-ink/45 transition hover:text-admin-green disabled:opacity-50"
+            >
+              {personalSuggest.loading ? 'Generating…' : '✨ Suggest a rewrite'}
+            </button>
+            <SuggestionPanel
+              state={personalSuggest}
+              onReplace={(text) => { setPersonalMessage(text); setPersonalSuggest(SUGGEST_IDLE); }}
+              onAppend={(text) => { setPersonalMessage(prev => prev.trim() ? `${prev.trim()}\n\n${text}` : text); setPersonalSuggest(SUGGEST_IDLE); }}
+            />
+          </div>
+
           <PersonalPhotosField photos={personalPhotos} onChange={setPersonalPhotos} />
         </section>
 

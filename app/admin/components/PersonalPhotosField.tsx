@@ -17,7 +17,7 @@ const PREVIEW_COUNT = 5;
 const smallButton =
   'rounded-full border border-admin-sand/40 px-2 py-0.5 text-xs text-admin-ink/70 transition hover:border-admin-green/40 disabled:cursor-not-allowed disabled:opacity-40';
 
-// The household's "A note for you" photos: an ordered list of crop-and-upload
+// The household's "Just for You" photos: an ordered list of crop-and-upload
 // slots, the same pattern as the registry's travel photos. Each slot crops to
 // landscape or portrait (it starts on whichever suits the photo, with zoom), and
 // the invitation shows them as a swipeable carousel at their own shapes.
@@ -64,12 +64,15 @@ export default function PersonalPhotosField({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-admin-ink/60">
-        Shown with their personal message in &ldquo;A note for you&rdquo; on the invitation. Add as many as you like
-        (up to {MAX_PERSONAL_PHOTOS}); guests swipe through them in this order. Choose landscape or portrait when you
-        crop, and zoom to frame it. Each photo shows at its own shape on the invitation; the thumbnails here are just
-        trimmed to fit the grid. Click a photo to replace it.
-      </p>
+      <div className="space-y-1">
+        <p className="text-sm text-admin-ink/85">Photos</p>
+        <p className="text-xs text-admin-ink/60">
+          Shown beside the personal message. Add as many as you like (up to {MAX_PERSONAL_PHOTOS}); guests swipe
+          through them in this order. Choose landscape or portrait when you crop, and zoom to frame it. Each photo
+          shows at its own shape on the invitation; the thumbnails here are just trimmed to fit the grid. Click a photo
+          to replace it.
+        </p>
+      </div>
       {/* Compact grid (same as the registry's travel photos) rather than one
           row per photo, collapsed to the first few so the form stays short. */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">

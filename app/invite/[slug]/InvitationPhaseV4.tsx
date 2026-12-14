@@ -422,11 +422,11 @@ export default function InvitationPhaseV4({
         )}
       </header>
 
-      {/* ── A NOTE FOR YOU — household-driven, optional ── */}
+      {/* ── JUST FOR YOU — household-driven, optional ── */}
       {(household.personal_message || hasPersonalPhotos) && (
         <div data-surface="sand">
           <Section variant="sand" id="note">
-            <SectionPill label="A note for you" surface="sand" />
+            <SectionPill label="Just for You" surface="sand" />
             {household.personal_message && hasPersonalPhotos && (
               <Reveal className="mr-note-grid mr-note-grid--carousel">
                 <PhotoCarousel photos={personalPhotos} label="Photos for you" />

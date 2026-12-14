@@ -409,18 +409,6 @@ export default function NewHouseholdForm() {
             <option value={2}>2 additional guests</option>
           </select>
         </label>
-
-        <label className={labelClass}>
-          Personal message
-          <textarea
-            value={personalMessage}
-            onChange={(event) => setPersonalMessage(event.target.value)}
-            rows={4}
-            className={fieldClass}
-            placeholder="Message for the household, optional."
-          />
-          <span className={`block ${helperClass}`}>Shown on their invitation page</span>
-        </label>
       </section>
 
       <SectionDivider />
@@ -595,9 +583,27 @@ export default function NewHouseholdForm() {
 
       <SectionDivider />
 
-      {/* Section 3: Invitation photos */}
-      <section className="space-y-4">
-        <SectionHeading title="Invitation photos" />
+      {/* Section 3: Just for You (personal message + photos) */}
+      <section className="space-y-6">
+        <div className="space-y-2">
+          <SectionHeading title="Just for You" />
+          <p className="text-xs text-admin-ink/60">
+            A personal message and photos for this household, shown together in &ldquo;Just for You&rdquo; on their
+            invitation. Both are optional; if neither is filled in, the section doesn&rsquo;t appear.
+          </p>
+        </div>
+
+        <label className={labelClass}>
+          Personal message
+          <textarea
+            value={personalMessage}
+            onChange={(event) => setPersonalMessage(event.target.value)}
+            rows={4}
+            className={fieldClass}
+            placeholder="Message for the household, optional."
+          />
+        </label>
+
         <PersonalPhotosField photos={personalPhotos} onChange={setPersonalPhotos} />
       </section>
 
