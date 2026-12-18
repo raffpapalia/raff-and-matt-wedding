@@ -300,23 +300,29 @@ function TransferReminder({ transfer }: { transfer: PendingTransfer }) {
 
   return (
     <Reveal>
-      <div className="mr-reg-transfer">
-        <h3>Your gift by bank transfer</h3>
-        <p className="mr-reg-desc">
-          Thank you for your {amountText} {amounts.length === 1 ? 'gift' : 'gifts'}. If you still need the
-          details, they&apos;re here.
-        </p>
-        <button
-          type="button"
-          className="mr-reg-btn mr-reg-btn-ghost"
-          aria-expanded={open}
-          aria-controls="mr-reg-transfer-details"
-          onClick={() => setOpen(o => !o)}
-        >
-          {open ? 'Hide transfer details' : 'Show transfer details'}
-        </button>
-        <div id="mr-reg-transfer-details" hidden={!open}>
-          <BankDetails details={transfer.details} />
+      <div className="mr-reg-card mr-reg-transfer">
+        <div className="mr-reg-card-body">
+          <div className="mr-reg-transfer-head">
+            <div>
+              <h3>Your gift by bank transfer</h3>
+              <p className="mr-reg-desc">
+                Thank you for your {amountText} {amounts.length === 1 ? 'gift' : 'gifts'}. If you still need the
+                details, they&apos;re here.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="mr-reg-transfer-toggle"
+              aria-expanded={open}
+              aria-controls="mr-reg-transfer-details"
+              onClick={() => setOpen(o => !o)}
+            >
+              {open ? 'Hide details' : 'Show details'}
+            </button>
+          </div>
+          <div id="mr-reg-transfer-details" className="mr-reg-transfer-details" hidden={!open}>
+            <BankDetails details={transfer.details} />
+          </div>
         </div>
       </div>
     </Reveal>
@@ -498,12 +504,6 @@ export default function RegistryClient({
           catalogue yet, rather than showing an empty "coming soon" block. ── */}
       {(hasStory || funds.length > 0 || items.length > 0) && (
       <Section variant="bone" id="registry-gifts">
-        {pendingTransfer && (
-          <div style={{ marginBottom: 'clamp(48px, 6vw, 72px)' }}>
-            <TransferReminder transfer={pendingTransfer} />
-          </div>
-        )}
-
         {hasStory && (
           <div>
             <Reveal style={{ maxWidth: 640 }}>
@@ -563,6 +563,18 @@ export default function RegistryClient({
                 />
               ))}
             </div>
+            {pendingTransfer && (
+              <div style={{ marginTop: 'clamp(18px, 2.4vw, 28px)' }}>
+                <TransferReminder transfer={pendingTransfer} />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* No funds to sit under: the reminder still needs a home. */}
+        {pendingTransfer && funds.length === 0 && (
+          <div style={{ marginTop: hasStory ? 'clamp(48px, 6vw, 72px)' : 0 }}>
+            <TransferReminder transfer={pendingTransfer} />
           </div>
         )}
 

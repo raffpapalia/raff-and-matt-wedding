@@ -621,26 +621,40 @@
   background: rgba(168, 140, 96, 0.16);
 }
 
-/* "Your gift by bank transfer" — shown on return until the transfer is marked
-   received. A card on the paper surface: Ink 12% hairline, card radius. */
-.mr-v4 .mr-reg-transfer {
-  max-width: 560px;
-  border: 1px solid rgba(11, 33, 24, 0.12);
-  border-radius: 16px;
-  padding: clamp(20px, 3.5vw, 28px);
+/* "Your gift by bank transfer" — under the funds, until the transfer is marked
+   received. Same card as the funds (.mr-reg-card), spanning the grid; the
+   toggle is the brand's link-on-Bone (Deep Green, underlined). */
+.mr-v4 .mr-reg-transfer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.mr-v4 .mr-reg-transfer-toggle {
+  font-family: var(--grotesque);
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--green-deep);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  background: none;
+  border: none;
+  padding: 6px 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mr-v4 .mr-reg-transfer-toggle:hover {
   color: var(--ink);
 }
-.mr-v4 .mr-reg-transfer h3 {
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 1.2rem;
-  line-height: 1.2;
-  margin: 0;
+.mr-v4 .mr-reg-transfer-toggle:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
-.mr-v4 .mr-reg-transfer > .mr-reg-btn {
-  display: inline-block;
-  width: auto;
-  margin-top: 18px;
+.mr-v4 .mr-reg-transfer-details {
+  max-width: 560px;
 }
 
 /* Notices — the 409 "no longer available" list, and the PayID result block */
