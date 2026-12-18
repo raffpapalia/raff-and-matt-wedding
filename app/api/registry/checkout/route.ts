@@ -9,6 +9,7 @@ import {
   type IncomingBeneficiary,
   type IncomingSelection,
 } from '@/lib/registry/orders';
+import { supersedeUnfinishedCarts } from '@/lib/registry/unfinished';
 
 // Creates the registry order, then the Stripe Checkout Session for it.
 //
@@ -63,6 +64,11 @@ export async function POST(request: NextRequest) {
       { status: 409 }
     );
   }
+
+  // One unfinished card order per household: if they came back from an earlier
+  // checkout they didn't finish (their cart was refilled from it), close that
+  // one off, and expire its Stripe page, before this one replaces it.
+  await supersedeUnfinishedCarts(household.id);
 
   const created = await createOrder({
     submittingHouseholdId: household.id,

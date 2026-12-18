@@ -8,6 +8,7 @@ import {
   type IncomingBeneficiary,
   type IncomingSelection,
 } from '@/lib/registry/orders';
+import { supersedeUnfinishedCarts } from '@/lib/registry/unfinished';
 
 // The no-fees path: the guest transfers the money themselves via PayID and
 // quotes a reference code, and an admin ticks "Mark as received" once it lands.
@@ -95,6 +96,10 @@ export async function POST(request: NextRequest) {
   if (preview === true) {
     return NextResponse.json(details);
   }
+
+  // A cart refilled from an unfinished card checkout is now being paid this
+  // way instead, so that card order is done with.
+  await supersedeUnfinishedCarts(household.id);
 
   const created = await createOrder({
     submittingHouseholdId: household.id,

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { formatAud, selectionKey, type Selection } from './RegistryClient';
+import { formatAud, selectionKey, type GuestTag, type Selection } from './RegistryClient';
+import BankDetails, { type TransferDetails } from './BankDetails';
 
 // "Who's this from?" — everything between picking gifts and paying for them.
 // Nothing here charges anyone; the two buttons at the bottom are the only
@@ -11,21 +12,8 @@ import { formatAud, selectionKey, type Selection } from './RegistryClient';
 // recording anything (so a guest can go Back and pay by card instead), and
 // only "Confirm" creates the order.
 
-// A guest found by the search. `ref` identifies their household (gifts are
-// recorded per household); `name` is the guest's own name, which is what the
-// person searching recognises.
-type GuestTag = { ref: string; name: string };
 type InvalidSelection = { type: 'fund' | 'item'; id: string; name: string | null; reason: string };
-type PayidResult = {
-  payid: string;
-  payidName: string;
-  instructions: string;
-  bankBsb: string;
-  bankAccountNumber: string;
-  bankAccountName: string;
-  referenceCode: string;
-  total: number;
-};
+type PayidResult = TransferDetails;
 
 const REASON_COPY: Record<string, string> = {
   sold_out: 'has already been claimed',
@@ -41,6 +29,7 @@ export default function GiftPanel({
   householdRef,
   selections,
   bankTransferConfigured,
+  savedFrom,
   onClose,
   onDropSelections,
   onRemoveSelection,
@@ -50,18 +39,21 @@ export default function GiftPanel({
   householdRef: string;
   selections: Selection[];
   bankTransferConfigured: boolean;
+  // Who it was from and the note, from a checkout they didn't finish, so they
+  // don't have to fill it in again.
+  savedFrom: { tags: GuestTag[]; freetextNames: string[]; message: string } | null;
   onClose: () => void;
   onDropSelections: (keys: string[]) => void;
   onRemoveSelection: (type: 'fund' | 'item', id: string) => void;
 }) {
   // The submitting household is pre-added but removable — someone paying purely
   // on behalf of their parents shouldn't have their own name on the gift.
-  const [tags, setTags] = useState<GuestTag[]>([{ ref: householdRef, name: householdName }]);
-  const [freetextNames, setFreetextNames] = useState<string[]>([]);
+  const [tags, setTags] = useState<GuestTag[]>(savedFrom?.tags ?? [{ ref: householdRef, name: householdName }]);
+  const [freetextNames, setFreetextNames] = useState<string[]>(savedFrom?.freetextNames ?? []);
   const [freetextInput, setFreetextInput] = useState('');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GuestTag[]>([]);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(savedFrom?.message ?? '');
   const [busy, setBusy] = useState<'card' | 'payid' | 'confirm' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState<InvalidSelection[] | null>(null);
@@ -255,47 +247,7 @@ export default function GiftPanel({
               : `Here's where to send ${formatAud(payid.total)}. Confirm below and we'll keep an eye out for it.`}
           </p>
 
-          {payid.payid && (
-            <div className="mr-reg-section">
-              <span className="mr-reg-label">PayID</span>
-              <div className="mr-reg-payid">{payid.payid}</div>
-              {payid.payidName && (
-                <p className="mr-reg-desc" style={{ marginTop: 8 }}>
-                  Account name: {payid.payidName}
-                </p>
-              )}
-            </div>
-          )}
-
-          {payid.bankBsb && (
-            <div className="mr-reg-section">
-              <span className="mr-reg-label">Bank transfer</span>
-              <div className="mr-reg-payid">BSB {payid.bankBsb}</div>
-              <div className="mr-reg-payid" style={{ marginTop: 8 }}>
-                Acc {payid.bankAccountNumber}
-              </div>
-              {payid.bankAccountName && (
-                <p className="mr-reg-desc" style={{ marginTop: 8 }}>
-                  Account name: {payid.bankAccountName}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="mr-reg-section">
-            <span className="mr-reg-label">Reference</span>
-            <div className="mr-reg-payid">{payid.referenceCode}</div>
-            {payid.instructions && (
-              <p className="mr-reg-desc" style={{ marginTop: 8 }}>
-                {payid.instructions}
-              </p>
-            )}
-          </div>
-
-          <div className="mr-reg-section">
-            <span className="mr-reg-label">Amount</span>
-            <div className="mr-reg-payid">{formatAud(payid.total)}</div>
-          </div>
+          <BankDetails details={payid} />
 
           <div className="mr-reg-section">
             {transferConfirmed ? (

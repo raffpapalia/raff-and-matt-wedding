@@ -434,12 +434,16 @@ export type RegistryPaymentMethod = 'stripe' | 'payid_manual';
 // 'manual_pending' — guest chose PayID, transfer not yet seen
 // 'manual_received'— admin ticked "Mark as received"
 // 'expired'        — Stripe async payment failed
+// 'abandoned'      — card checkout never paid: Stripe's page expired or the
+//                    guest moved on ("Not completed" in admin). See
+//                    lib/registry/unfinished.ts and migration 040.
 export type RegistryOrderStatus =
   | 'pending'
   | 'confirmed'
   | 'manual_pending'
   | 'manual_received'
-  | 'expired';
+  | 'expired'
+  | 'abandoned';
 
 export type RegistryOrder = {
   id: string;
@@ -452,6 +456,7 @@ export type RegistryOrder = {
   message: string | null;
   created_at: string;
   confirmed_at: string | null;
+  superseded_at: string | null;
 };
 
 export type RegistryOrderItem = {

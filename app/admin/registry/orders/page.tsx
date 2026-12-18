@@ -88,7 +88,11 @@ export default async function RegistryOrdersPage({
     confirmedAt: order.confirmed_at,
   }));
 
+  // Card checkouts nobody paid for are noise in the log (often the same gifts
+  // as a later, paid order), so they're only listed when asked for by name.
+  const hiddenUnfinished = status ? 0 : rows.filter(r => r.status === 'abandoned').length;
   if (status) rows = rows.filter(r => r.status === status);
+  else rows = rows.filter(r => r.status !== 'abandoned');
   if (fund) rows = rows.filter(r => r.lines.some(l => l.fundId === fund));
   if (item) rows = rows.filter(r => r.lines.some(l => l.itemId === item));
 
@@ -133,6 +137,7 @@ export default async function RegistryOrdersPage({
         items={(itemsRes.data ?? []) as CatalogOption[]}
         received={received}
         awaiting={awaiting}
+        hiddenUnfinished={hiddenUnfinished}
       />
     </div>
   );

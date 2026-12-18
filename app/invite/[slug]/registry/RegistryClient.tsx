@@ -6,6 +6,7 @@ import Reveal from '../v4/components/Reveal';
 import Kicker from '../v4/components/Kicker';
 import { tokens } from '../v4/tokens';
 import GiftPanel from './GiftPanel';
+import BankDetails, { type TransferDetails } from './BankDetails';
 
 export type CatalogFund = {
   id: string;
@@ -26,10 +27,29 @@ export type CatalogItem = {
   quantity_claimed: number;
 };
 
-// The in-memory selection tray. Deliberately not persisted — a lost tray on
-// refresh is a minor annoyance, whereas a stale persisted tray would keep
-// re-proposing gifts that have since been claimed by someone else.
+// The selection tray. It lives in the page, not the browser's storage; the one
+// thing that survives a visit is a card checkout the guest didn't finish, which
+// the server hands back as `savedCart` (checked against the live catalogue, so
+// it never re-proposes a gift someone else has since claimed). See
+// lib/registry/unfinished.ts.
 export type Selection = { type: 'fund' | 'item'; id: string; name: string; amount: number };
+
+// A guest on the "From" line. `ref` identifies their household (gifts are
+// recorded per household); `name` is what the person giving recognises.
+export type GuestTag = { ref: string; name: string };
+
+export type SavedCart = {
+  selections: Selection[];
+  message: string;
+  tags: GuestTag[];
+  freetextNames: string[];
+};
+
+export type PendingTransfer = {
+  // One per bank-transfer gift not yet marked received.
+  amounts: number[];
+  details: TransferDetails;
+};
 
 export type RegistrySettings = {
   coupleNames: string;
@@ -268,6 +288,41 @@ function ItemCard({
   );
 }
 
+// A guest who chose bank transfer and comes back before it's been marked
+// received gets the details again, folded away. Deliberately no "I've paid"
+// button and nothing asking whether they've sent it: the couple tick it off
+// when it lands, and it quietly disappears.
+function TransferReminder({ transfer }: { transfer: PendingTransfer }) {
+  const [open, setOpen] = useState(false);
+  const amounts = transfer.amounts.map(formatAud);
+  const amountText =
+    amounts.length === 1 ? amounts[0] : `${amounts.slice(0, -1).join(', ')} and ${amounts[amounts.length - 1]}`;
+
+  return (
+    <Reveal>
+      <div className="mr-reg-transfer">
+        <h3>Your gift by bank transfer</h3>
+        <p className="mr-reg-desc">
+          Thank you for your {amountText} {amounts.length === 1 ? 'gift' : 'gifts'}. If you still need the
+          details, they&apos;re here.
+        </p>
+        <button
+          type="button"
+          className="mr-reg-btn mr-reg-btn-ghost"
+          aria-expanded={open}
+          aria-controls="mr-reg-transfer-details"
+          onClick={() => setOpen(o => !o)}
+        >
+          {open ? 'Hide transfer details' : 'Show transfer details'}
+        </button>
+        <div id="mr-reg-transfer-details" hidden={!open}>
+          <BankDetails details={transfer.details} />
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
 export default function RegistryClient({
   slug,
   householdName,
@@ -276,6 +331,8 @@ export default function RegistryClient({
   funds,
   items,
   isPreview,
+  savedCart,
+  pendingTransfer,
 }: {
   slug: string;
   householdName: string;
@@ -284,8 +341,30 @@ export default function RegistryClient({
   funds: CatalogFund[];
   items: CatalogItem[];
   isPreview: boolean;
+  savedCart: SavedCart | null;
+  pendingTransfer: PendingTransfer | null;
 }) {
-  const [selections, setSelections] = useState<Selection[]>([]);
+  const [selections, setSelections] = useState<Selection[]>(savedCart?.selections ?? []);
+  // Who it's from and the note, carried over with a saved cart until it's used
+  // up or emptied.
+  const [savedFrom, setSavedFrom] = useState(savedCart);
+
+  // Emptying a saved cart means they've changed their mind, so tell the server
+  // and it won't come back next visit. Paying for it closes it off server-side
+  // (a bank transfer also empties the tray, which lands here harmlessly).
+  useEffect(() => {
+    if (selections.length > 0 || !savedFrom) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot reaction to the tray emptying, which happens in several places (remove, 409 drops, bank transfer)
+    setSavedFrom(null);
+    fetch('/api/registry/saved-cart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug }),
+      keepalive: true,
+    }).catch(() => {
+      // Worst case the cart comes back next visit and they empty it again.
+    });
+  }, [selections.length, savedFrom, slug]);
   const [category, setCategory] = useState(ALL_CATEGORIES);
   const [panelOpen, setPanelOpen] = useState(false);
   const [showThanks, setShowThanks] = useState(false);
@@ -419,6 +498,12 @@ export default function RegistryClient({
           catalogue yet, rather than showing an empty "coming soon" block. ── */}
       {(hasStory || funds.length > 0 || items.length > 0) && (
       <Section variant="bone" id="registry-gifts">
+        {pendingTransfer && (
+          <div style={{ marginBottom: 'clamp(48px, 6vw, 72px)' }}>
+            <TransferReminder transfer={pendingTransfer} />
+          </div>
+        )}
+
         {hasStory && (
           <div>
             <Reveal style={{ maxWidth: 640 }}>
@@ -574,6 +659,7 @@ export default function RegistryClient({
           householdRef={householdRef}
           selections={selections}
           bankTransferConfigured={settings.bankTransferConfigured}
+          savedFrom={savedFrom}
           onClose={() => setPanelOpen(false)}
           onDropSelections={keys => {
             setSelections(prev => prev.filter(s => !keys.includes(selectionKey(s.type, s.id))));

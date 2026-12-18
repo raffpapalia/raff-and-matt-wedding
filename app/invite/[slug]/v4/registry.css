@@ -621,6 +621,28 @@
   background: rgba(168, 140, 96, 0.16);
 }
 
+/* "Your gift by bank transfer" — shown on return until the transfer is marked
+   received. A card on the paper surface: Ink 12% hairline, card radius. */
+.mr-v4 .mr-reg-transfer {
+  max-width: 560px;
+  border: 1px solid rgba(11, 33, 24, 0.12);
+  border-radius: 16px;
+  padding: clamp(20px, 3.5vw, 28px);
+  color: var(--ink);
+}
+.mr-v4 .mr-reg-transfer h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.2rem;
+  line-height: 1.2;
+  margin: 0;
+}
+.mr-v4 .mr-reg-transfer > .mr-reg-btn {
+  display: inline-block;
+  width: auto;
+  margin-top: 18px;
+}
+
 /* Notices — the 409 "no longer available" list, and the PayID result block */
 .mr-v4 .mr-reg-notice {
   font-family: var(--grotesque);

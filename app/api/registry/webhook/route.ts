@@ -8,6 +8,7 @@ const HANDLED_EVENTS = [
   'checkout.session.completed',
   'checkout.session.async_payment_succeeded',
   'checkout.session.async_payment_failed',
+  'checkout.session.expired',
 ] as const;
 
 /**
@@ -129,6 +130,21 @@ export async function POST(request: Request) {
   }
 
   const session = event.data.object as Stripe.Checkout.Session;
+
+  // The guest left Stripe's page without paying and it timed out (24 hours), or
+  // we expired it when they started a new checkout. The order stays restorable
+  // as their cart (lib/registry/unfinished.ts); this only stops it reading as
+  // "Awaiting payment" in admin. Only a 'pending' order moves: an expired
+  // session can't have been paid, but a confirmed order is never touched.
+  if (event.type === 'checkout.session.expired') {
+    const { error } = await supabaseServer
+      .from('registry_orders')
+      .update({ status: 'abandoned' })
+      .eq('stripe_checkout_session_id', session.id)
+      .eq('status', 'pending');
+    if (error) console.error('[registry:webhook] marking order abandoned failed', session.id, error);
+    return new NextResponse('OK', { status: 200 });
+  }
 
   if (event.type === 'checkout.session.async_payment_failed') {
     const { error } = await supabaseServer

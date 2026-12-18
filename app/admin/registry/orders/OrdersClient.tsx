@@ -16,11 +16,13 @@ const STATUS_LABELS: Record<string, string> = {
   manual_pending: 'Awaiting transfer',
   manual_received: 'Transfer received',
   expired: 'Failed',
+  abandoned: 'Not completed',
 };
 
 function statusClass(status: string): string {
   if (status === 'confirmed' || status === 'manual_received') return 'bg-admin-green/10 text-admin-green';
   if (status === 'manual_pending' || status === 'pending') return 'bg-admin-warning-bg text-admin-warning';
+  if (status === 'abandoned') return 'bg-admin-ink/5 text-admin-ink/55';
   return 'bg-admin-persimmon/10 text-admin-persimmon';
 }
 
@@ -44,6 +46,7 @@ export default function OrdersClient({
   items,
   received,
   awaiting,
+  hiddenUnfinished,
 }: {
   rows: OrderRow[];
   filters: Filters;
@@ -51,6 +54,8 @@ export default function OrdersClient({
   items: CatalogOption[];
   received: number;
   awaiting: number;
+  // "Not completed" card checkouts left out of the unfiltered list.
+  hiddenUnfinished: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -295,6 +300,20 @@ export default function OrdersClient({
           </tbody>
         </table>
       </div>
+
+      {hiddenUnfinished > 0 && (
+        <p className="text-sm text-admin-ink/60">
+          {hiddenUnfinished} card {hiddenUnfinished === 1 ? 'checkout' : 'checkouts'} not completed (the guest left
+          the payment page without paying) {hiddenUnfinished === 1 ? 'is' : 'are'} hidden.{' '}
+          <button
+            type="button"
+            onClick={() => updateFilter('status', 'abandoned')}
+            className="text-admin-green underline underline-offset-2 hover:text-admin-ink"
+          >
+            Show {hiddenUnfinished === 1 ? 'it' : 'them'}
+          </button>
+        </p>
+      )}
     </div>
   );
 }
