@@ -65,6 +65,9 @@ function StatusBar({ attending, declined, pending }: { attending: number; declin
         <StatusPill label="Declined" value={declined} colorClass="text-admin-persimmon" />
         <StatusPill label="Pending" value={pending} colorClass="text-admin-warning" />
       </div>
+      <Link href="/admin/rsvps" className="inline-block text-sm font-medium text-admin-green transition hover:text-admin-green/80">
+        View tracker →
+      </Link>
     </div>
   );
 }

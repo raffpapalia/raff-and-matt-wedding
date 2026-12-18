@@ -5,7 +5,7 @@ import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   CalendarClock,
-  ClipboardList,
+  ClipboardCheck,
   Gift,
   Hotel,
   Inbox,
@@ -44,7 +44,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/admin/guests', label: 'Guests', icon: Users },
   { href: '/admin/comms', label: 'Comms', icon: Send },
   { href: '/admin/comms/inbox', label: 'Inbox', icon: Inbox },
-  { href: '/admin/responses', label: 'Responses', icon: ClipboardList },
+  { href: '/admin/rsvps', label: 'RSVPs', icon: ClipboardCheck },
   { href: '/admin/registry', label: 'Registry', icon: Gift },
   { href: '/admin/hotels', label: 'Nearby hotels', icon: Hotel },
   { href: '/admin/budget', label: 'Budget', icon: Wallet },
@@ -74,7 +74,7 @@ function isActive(pathname: string, item: NavItem): boolean {
 }
 
 // Bottom tab bar fits five tabs comfortably; the rest live in the "More" sheet.
-const MOBILE_MORE_LABELS = ['Responses', 'Inbox', 'Registry', 'Nearby hotels', 'Setup'];
+const MOBILE_MORE_LABELS = ['Inbox', 'Registry', 'Nearby hotels', 'Budget', 'Setup'];
 const MOBILE_PRIMARY = NAV_ITEMS.filter((i) => !MOBILE_MORE_LABELS.includes(i.label));
 const MOBILE_MORE = NAV_ITEMS.filter((i) => MOBILE_MORE_LABELS.includes(i.label));
 
