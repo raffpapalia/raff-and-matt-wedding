@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Section from '../v4/components/Section';
 import Reveal from '../v4/components/Reveal';
 import Kicker from '../v4/components/Kicker';
+import PhotoLightbox from '../v4/components/PhotoLightbox';
 import { tokens } from '../v4/tokens';
 import GiftPanel from './GiftPanel';
 import BankDetails, { type TransferDetails } from './BankDetails';
@@ -86,10 +87,15 @@ const ALL_CATEGORIES = 'All';
 // strip has actually settled, including when the trailing item can't reach
 // full width-visibility (an intersection-ratio approach ties in that case).
 // Clicking a dot scrolls its photo into view — the dots double as a scrubber.
+// Tapping a photo opens it full screen in PhotoLightbox, the same viewer as the
+// invitation's "Just for You" carousel.
 function PhotoStrip({ photos }: { photos: string[] }) {
   const stripRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [active, setActive] = useState(0);
+  // The photo open in the full-screen viewer, or null.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const lastViewed = useRef(0);
 
   useEffect(() => {
     const strip = stripRef.current;
@@ -138,9 +144,34 @@ function PhotoStrip({ photos }: { photos: string[] }) {
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo} alt="" />
+            {/* Covers the photo; swiping the strip still scrolls through it. */}
+            <button
+              type="button"
+              className="mr-carousel-open"
+              aria-haspopup="dialog"
+              aria-label={`Enlarge photo ${i + 1} of ${photos.length}`}
+              onClick={() => {
+                lastViewed.current = i;
+                setViewing(i);
+              }}
+            />
           </div>
         ))}
       </div>
+      <PhotoLightbox
+        photos={photos}
+        index={viewing}
+        label="Travel photos"
+        onNavigate={i => {
+          lastViewed.current = i;
+          setViewing(i);
+        }}
+        onClose={() => {
+          setViewing(null);
+          // Leave the strip on the photo they were last looking at.
+          itemRefs.current[lastViewed.current]?.scrollIntoView({ inline: 'start', block: 'nearest' });
+        }}
+      />
       {photos.length > 1 && (
         <div className="mr-reg-photo-dots" role="tablist" aria-label="Travel photos">
           {photos.map((_, i) => (

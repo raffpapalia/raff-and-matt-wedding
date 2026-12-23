@@ -127,6 +127,7 @@
 }
 .mr-v4 .mr-reg-photo-strip-item {
   --strip-height: clamp(240px, 30vw, 340px);
+  position: relative; /* anchors the .mr-carousel-open tap target (design.css) */
   flex: 0 0 auto;
   height: var(--strip-height);
   min-width: calc(var(--strip-height) * 0.75);
