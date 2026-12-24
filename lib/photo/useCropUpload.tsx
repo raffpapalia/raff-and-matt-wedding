@@ -37,6 +37,12 @@ function hasFiles(event: DragEvent | globalThis.DragEvent) {
 // Takes the first file dropped. A drop with no file in it (e.g. an image
 // dragged out of a web page, which arrives as a link) reports an error instead.
 export function usePhotoDrop(onFile: (file: File) => void, onError: (message: string) => void) {
+  return usePhotosDrop((files) => onFile(files[0]), onError);
+}
+
+// Same as usePhotoDrop, but hands over every file dropped at once (in the order
+// they arrive), for lists that take several photos in one go.
+export function usePhotosDrop(onFiles: (files: File[]) => void, onError: (message: string) => void) {
   const [isDragging, setIsDragging] = useState(false);
   const depth = useRef(0);
 
@@ -60,8 +66,8 @@ export function usePhotoDrop(onFile: (file: File) => void, onError: (message: st
       event.stopPropagation();
       depth.current = 0;
       setIsDragging(false);
-      const file = event.dataTransfer.files?.[0];
-      if (file) onFile(file);
+      const files = Array.from(event.dataTransfer.files ?? []);
+      if (files.length > 0) onFiles(files);
       else onError('Couldn’t read a photo from that. Drag the photo itself from Photos or Finder.');
     },
   };

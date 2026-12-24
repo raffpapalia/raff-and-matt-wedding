@@ -30,9 +30,18 @@ interface PhotoUploadProps {
   // cover-cropped preview that fills its container, and no "Remove" link (the
   // grid supplies its own controls). Off by default; other callers are unchanged.
   compact?: boolean;
+  // Replacing a photo normally deletes the old file as the new one uploads. A
+  // caller that saves the new URL itself (and cleans up the old file once that
+  // save succeeds) turns this off, so a failed save never leaves a dangling URL.
+  deleteOldOnReplace?: boolean;
+  // Extra line under the crop title, e.g. "2 of 5" when working through a batch.
+  cropCaption?: string;
+  // When set, the crop step's Cancel becomes "Skip" and a "Stop adding photos"
+  // button appears, which calls this (after closing) instead of onCropCancel.
+  onCropCancelRest?: () => void;
 }
 
-export default function PhotoUpload({ value, onChange, aspectRatio, label, uploadPathPrefix, aspectOptions, pendingFile, onPendingFileHandled, onCropCancel, compact = false }: PhotoUploadProps) {
+export default function PhotoUpload({ value, onChange, aspectRatio, label, uploadPathPrefix, aspectOptions, pendingFile, onPendingFileHandled, onCropCancel, compact = false, deleteOldOnReplace = true, cropCaption, onCropCancelRest }: PhotoUploadProps) {
   const cropper = usePhotoCropper();
   // Click to pick a file, or drag a photo (from Photos, Finder, …) onto the box.
   const { isDragging, dropProps } = usePhotoDrop(cropper.loadFile, cropper.setError);
@@ -91,7 +100,7 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
 
       const body = new FormData();
       body.append('file', blob, 'photo.jpg');
-      if (value) body.append('oldUrl', value);
+      if (value && deleteOldOnReplace) body.append('oldUrl', value);
       if (uploadPathPrefix) body.append('pathPrefix', uploadPathPrefix);
 
       const res = await fetch('/admin/api/upload-photo', { method: 'POST', body });
@@ -221,7 +230,10 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
         /* Crop modal deliberately stays dark — focused editing surface. */
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-admin-ink p-6">
-            <p className="mb-4 text-sm font-semibold text-admin-bone">Crop {label.toLowerCase()}</p>
+            <div className="mb-4 flex items-baseline justify-between gap-3">
+              <p className="text-sm font-semibold text-admin-bone">Crop {label.toLowerCase()}</p>
+              {cropCaption ? <p className="text-xs text-admin-bone/60">{cropCaption}</p> : null}
+            </div>
             <div className="relative h-80 w-full overflow-hidden rounded-xl bg-black">
               <Cropper
                 image={imageSrc}
@@ -296,9 +308,22 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
                 disabled={uploading}
                 className="rounded-full border border-admin-bone/30 px-5 py-3 text-sm text-admin-bone transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                Cancel
+                {onCropCancelRest ? 'Skip' : 'Cancel'}
               </button>
             </div>
+            {onCropCancelRest ? (
+              <button
+                type="button"
+                onClick={() => {
+                  cropper.closeCropModal();
+                  onCropCancelRest();
+                }}
+                disabled={uploading}
+                className="mt-3 w-full text-center text-xs text-admin-bone/60 underline transition hover:text-admin-bone disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                Stop adding photos (skip this and the rest)
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -850,7 +850,12 @@ export default function EditHouseholdForm({
             />
           </div>
 
-          <PersonalPhotosField photos={personalPhotos} onChange={setPersonalPhotos} />
+          <PersonalPhotosField
+            key={initial?.id}
+            householdId={initial?.id}
+            photos={personalPhotos}
+            onChange={setPersonalPhotos}
+          />
         </section>
 
         <SectionDivider />
