@@ -3,6 +3,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { sendHouseholdEmail, type EmailTemplate } from '@/lib/email/sendEmail';
 import { sendHouseholdSms, type SmsTemplate } from '@/lib/sms/sendSms';
 import { LIMITS, withinRateLimit } from '@/lib/rateLimit';
+import { sendPushToAdmins } from '@/lib/push/sendPush';
 
 // Guest RSVP endpoint (public, called by the RSVP form on /invite/[slug]).
 //
@@ -145,6 +146,26 @@ async function sendRsvpConfirmationToHousehold(householdId: string, isFirstSubmi
   ]);
 }
 
+// Push to Matt & Raff's phones (the admin PWA) whenever a household RSVPs,
+// e.g. "New RSVP — The Smiths: 2 coming, 1 not coming".
+async function notifyAdminsOfRsvp(householdId: string, householdName: string, isFirstSubmission: boolean) {
+  const { data: guests } = await supabaseServer
+    .from('guests')
+    .select('rsvp_status')
+    .eq('household_id', householdId);
+  const coming = (guests ?? []).filter((g) => g.rsvp_status === 'attending').length;
+  const notComing = (guests ?? []).filter((g) => g.rsvp_status === 'declined').length;
+  const parts = [
+    coming > 0 ? `${coming} coming` : null,
+    notComing > 0 ? `${notComing} not coming` : null,
+  ].filter(Boolean);
+  await sendPushToAdmins({
+    title: isFirstSubmission ? 'New RSVP' : 'RSVP updated',
+    body: `${householdName}: ${parts.join(', ') || 'no answers'}`,
+    url: '/admin/rsvps',
+  });
+}
+
 export async function POST(request: NextRequest) {
   if (!(await withinRateLimit(request, LIMITS.rsvp))) {
     return NextResponse.json(
@@ -168,7 +189,7 @@ export async function POST(request: NextRequest) {
     }
     const { data: household } = await supabaseServer
       .from('households')
-      .select('id, plus_one_allowance')
+      .select('id, name, plus_one_allowance')
       .eq('slug', slug)
       .maybeSingle();
     if (!household) {
@@ -321,6 +342,15 @@ export async function POST(request: NextRequest) {
     // on the list" straight away instead of waiting ~10s for email + SMS. Only
     // reached once the save has fully succeeded; failures are logged, never shown.
     const householdId = household.id;
+    // Admin push isn't subject to the guest message cap, and runs separately so a
+    // failed confirmation send can't stop it (or the other way round).
+    after(async () => {
+      try {
+        await notifyAdminsOfRsvp(householdId, household.name ?? 'A household', isFirstSubmission);
+      } catch (err) {
+        console.error('[RSVP API] Push notification failed:', err);
+      }
+    });
     after(async () => {
       try {
         const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
