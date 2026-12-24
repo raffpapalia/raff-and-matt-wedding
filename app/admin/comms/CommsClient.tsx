@@ -168,8 +168,21 @@ export default function CommsClient({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    // Phone numbers are matched on digits only, so "0412 345" finds "+61412345678"-style
+    // numbers once the leading 0 / +61 is ignored.
+    const qRawDigits = q.replace(/\D/g, '');
+    const qDigits = qRawDigits.length >= 4 ? qRawDigits.replace(/^(61|0)/, '') : '';
+    const matchesQuery = (row: CommsSummaryRow) =>
+      row.name.toLowerCase().includes(q) ||
+      row.tags.some((t) => t.toLowerCase().includes(q)) ||
+      row.guests.some(
+        (g) =>
+          `${g.first_name ?? ''} ${g.last_name ?? ''}`.toLowerCase().includes(q) ||
+          (g.email ?? '').toLowerCase().includes(q) ||
+          (qDigits !== '' && (g.mobile ?? '').replace(/\D/g, '').includes(qDigits))
+      );
     return rows.filter((row) => {
-      if (q && !row.name.toLowerCase().includes(q)) return false;
+      if (q && !matchesQuery(row)) return false;
       if (tagFilter && !row.tags.includes(tagFilter)) return false;
       if (tab === 'not_sent') return row.smsStatus === 'not_sent' && row.emailStatus === 'not_sent';
       if (tab === 'sent') return row.smsStatus === 'sent' || row.emailStatus === 'sent';
@@ -543,7 +556,8 @@ export default function CommsClient({
             <input
               value={query}
               onChange={(e) => { setQuery(e.target.value); setPage(0); }}
-              placeholder="Search households…"
+              placeholder="Search households, guests, or tags…"
+              aria-label="Search households, guests, tags, emails or mobiles"
               className="w-full rounded-3xl border border-admin-sand/40 bg-white px-4 py-2 text-sm text-admin-ink outline-none transition focus:border-admin-green sm:w-56"
             />
             {allTags.length > 0 && (

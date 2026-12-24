@@ -125,9 +125,23 @@ export default async function CommsPage({ searchParams }: { searchParams?: Promi
   const smsPrimaryTemplate = smsTemplates.find((t) => t.key === primaryKey);
   const smsPrimaryTemplateActive = !!smsPrimaryTemplate?.is_active;
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const sentToday = comms.filter((c) => new Date(c.sent_at) >= today && c.status === 'sent').length;
+  // "Sent today" = people invited today: every guest in a household whose first
+  // successful send for the viewed phase was today. A resend or reminder to a
+  // household already sent on an earlier day doesn't count again. "Today" is
+  // Melbourne time (the server runs on UTC).
+  const melbourneDate = (d: Date) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(d);
+  const todayMelbourne = melbourneDate(new Date());
+  const firstSentAtByHousehold = new Map<string, string>();
+  for (const c of comms) {
+    if (c.status !== 'sent') continue;
+    const prev = firstSentAtByHousehold.get(c.household_id);
+    if (!prev || new Date(c.sent_at) < new Date(prev)) firstSentAtByHousehold.set(c.household_id, c.sent_at);
+  }
+  const householdsSentToday = new Set(
+    [...firstSentAtByHousehold].filter(([, at]) => melbourneDate(new Date(at)) === todayMelbourne).map(([id]) => id)
+  );
+  const sentToday = guests.filter((g) => householdsSentToday.has(g.household_id)).length;
   const totalFailed = comms.filter((c) => c.status === 'failed').length;
   const smsReadyTotal = guests.filter((g: any) => g.comms_sms !== false).length;
   const emailReadyTotal = guests.filter((g: any) => g.comms_email !== false).length;
@@ -273,7 +287,13 @@ export default async function CommsPage({ searchParams }: { searchParams?: Promi
         <SummaryCard
           label="Sent today"
           value={`${sentToday}`}
-          sub={totalFailed > 0 ? `${totalFailed} failed this phase` : undefined}
+          sub={
+            totalFailed > 0
+              ? `${totalFailed} failed this phase`
+              : householdsSentToday.size > 0
+                ? `guests in ${householdsSentToday.size} household${householdsSentToday.size === 1 ? '' : 's'}`
+                : undefined
+          }
         />
         <SummaryCard
           label="Opened"
