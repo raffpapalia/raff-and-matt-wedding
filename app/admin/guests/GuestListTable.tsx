@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ImageIcon, MessageSquareText } from 'lucide-react';
 
 type GuestRow = {
   id: string;
@@ -14,7 +15,56 @@ type GuestRow = {
   attending: number;
   declined: number;
   pending: number;
+  // Household-specific content for the live phase: the invitation's "Just for
+  // You" message + photos, or the Thank You note once that phase is live.
+  hasMessage: boolean;
+  photoCount: number;
 };
+
+// Phases where the household page shows content written for that household.
+const PERSONAL_CONTENT_LABELS: Record<string, string> = {
+  invitation: 'Just for you',
+  thank_you: 'Thank-you note',
+};
+
+function PersonalContentIndicator({ row, thankYou }: { row: GuestRow; thankYou: boolean }) {
+  const what = thankYou ? 'thank-you' : 'personal';
+  const messageTitle = row.hasMessage
+    ? `${thankYou ? 'Thank-you' : 'Personal'} message added`
+    : `No ${what} message yet`;
+  const photoTitle =
+    row.photoCount > 0
+      ? thankYou
+        ? 'Thank-you photo added'
+        : `${row.photoCount} photo${row.photoCount === 1 ? '' : 's'} added`
+      : `No ${what} photo yet`;
+  const on = 'border-admin-green/30 bg-admin-green/10 text-admin-green';
+  const off = 'border-dashed border-admin-ink/20 text-admin-ink/25';
+
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span
+        title={messageTitle}
+        aria-label={messageTitle}
+        className={`inline-flex h-7 w-7 items-center justify-center rounded-full border ${row.hasMessage ? on : off}`}
+      >
+        <MessageSquareText className="h-3.5 w-3.5" aria-hidden />
+      </span>
+      <span
+        title={photoTitle}
+        aria-label={photoTitle}
+        className={`relative inline-flex h-7 w-7 items-center justify-center rounded-full border ${row.photoCount > 0 ? on : off}`}
+      >
+        <ImageIcon className="h-3.5 w-3.5" aria-hidden />
+        {!thankYou && row.photoCount > 1 ? (
+          <span className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-admin-green px-1 text-center text-[9px] font-semibold leading-4 text-admin-bone">
+            {row.photoCount}
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
 
 const PAGE_SIZE = 20;
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mattandraff.com').replace(/\/$/, '');
@@ -283,6 +333,8 @@ export default function GuestListTable({ rows: initialRows, initialQuery, curren
   const [deleteTarget, setDeleteTarget] = useState<GuestRow | null>(null);
   const [previewTarget, setPreviewTarget] = useState<GuestRow | null>(null);
   const [fadingIds, setFadingIds] = useState<Set<string>>(new Set());
+  const personalContentLabel = PERSONAL_CONTENT_LABELS[currentPhase] ?? null;
+  const thankYou = currentPhase === 'thank_you';
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -426,6 +478,14 @@ export default function GuestListTable({ rows: initialRows, initialQuery, curren
                   {sortKey === 'rsvp' ? <SortArrow direction={sortDir} /> : null}
                 </button>
               </th>
+              {personalContentLabel ? (
+                <th
+                  className="hidden px-4 py-3 font-cinzel font-semibold sm:table-cell"
+                  title={thankYou ? 'Thank-you message and photo' : 'Personal message and photos on the invitation'}
+                >
+                  {personalContentLabel}
+                </th>
+              ) : null}
               <th className="hidden px-4 py-3 font-cinzel font-semibold md:table-cell">Invite link</th>
               <th className="px-4 py-3 font-cinzel font-semibold">
                 <span className="sr-only">Actions</span>
@@ -435,7 +495,7 @@ export default function GuestListTable({ rows: initialRows, initialQuery, curren
           <tbody>
             {pageRows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-sm text-admin-ink/50">
+                <td colSpan={personalContentLabel ? 6 : 5} className="px-4 py-10 text-center text-sm text-admin-ink/50">
                   No households match your search or filters.
                 </td>
               </tr>
@@ -473,6 +533,11 @@ export default function GuestListTable({ rows: initialRows, initialQuery, curren
                     <div className="mt-2 sm:hidden">
                       <RsvpSummary attending={row.attending} declined={row.declined} pending={row.pending} />
                     </div>
+                    {personalContentLabel ? (
+                      <div className="mt-2 sm:hidden">
+                        <PersonalContentIndicator row={row} thankYou={thankYou} />
+                      </div>
+                    ) : null}
                     {/* Invite-link actions move inline on phones (column hidden below md) */}
                     <div className="mt-2 flex items-center gap-2 md:hidden">
                       <CopyLinkButton url={`${SITE_URL}/invite/${row.slug}`} title="Copy invite link" />
@@ -492,6 +557,11 @@ export default function GuestListTable({ rows: initialRows, initialQuery, curren
                   <td className="hidden px-4 py-4 align-top sm:table-cell">
                     <RsvpSummary attending={row.attending} declined={row.declined} pending={row.pending} />
                   </td>
+                  {personalContentLabel ? (
+                    <td className="hidden px-4 py-4 align-top sm:table-cell">
+                      <PersonalContentIndicator row={row} thankYou={thankYou} />
+                    </td>
+                  ) : null}
                   <td className="hidden px-4 py-4 align-top md:table-cell">
                     <div className="flex items-center gap-2">
                       <CopyLinkButton url={`${SITE_URL}/invite/${row.slug}`} title="Copy invite link" />

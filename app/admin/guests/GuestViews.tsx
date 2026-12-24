@@ -54,7 +54,7 @@ export default function GuestViews({
             <p className="text-xs uppercase tracking-[0.3em] text-admin-green">Guest manager</p>
             <h2 className="mt-2 font-cinzel text-2xl font-semibold text-admin-ink">Full guest list</h2>
           </div>
-          <GuestFlatTable rows={guestRows} allTags={allTags} initialQuery={initialQuery} showDietary={currentPhase !== 'save_the_date'} />
+          <GuestFlatTable rows={guestRows} allTags={allTags} initialQuery={initialQuery} showDietary={currentPhase !== 'save_the_date'} thankYou={currentPhase === 'thank_you'} />
         </div>
       )}
     </div>

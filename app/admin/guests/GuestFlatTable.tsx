@@ -81,11 +81,15 @@ export default function GuestFlatTable({
   allTags,
   initialQuery,
   showDietary,
+  thankYou = false,
 }: {
   rows: GuestFlatRow[];
   allTags: string[];
   initialQuery?: string;
   showDietary: boolean;
+  // Thank You phase: the Message/Photo columns reflect the thank-you note
+  // instead of the invitation's "Just for You" content.
+  thankYou?: boolean;
 }) {
   const [query, setQuery] = useState(initialQuery ?? '');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -229,13 +233,13 @@ export default function GuestFlatTable({
                   </button>
                 </th>
               ) : null}
-              <th className="hidden px-4 py-3 text-center font-cinzel font-semibold md:table-cell" title="Personal message added">
+              <th className="hidden px-4 py-3 text-center font-cinzel font-semibold md:table-cell" title={thankYou ? 'Thank-you message added' : 'Personal message added'}>
                 <button type="button" onClick={() => handleSort('message')} className={sortHeaderClass}>
                   Message
                   {sortKey === 'message' ? <SortArrow direction={sortDir} /> : null}
                 </button>
               </th>
-              <th className="hidden px-4 py-3 text-center font-cinzel font-semibold md:table-cell" title="Invitation photo added">
+              <th className="hidden px-4 py-3 text-center font-cinzel font-semibold md:table-cell" title={thankYou ? 'Thank-you photo added' : 'Invitation photo added'}>
                 <button type="button" onClick={() => handleSort('photo')} className={sortHeaderClass}>
                   Photo
                   {sortKey === 'photo' ? <SortArrow direction={sortDir} /> : null}
@@ -269,10 +273,10 @@ export default function GuestFlatTable({
                     </td>
                   ) : null}
                   <td className="hidden px-4 py-3 text-center align-top md:table-cell">
-                    <CheckSymbol present={row.hasPersonalMessage} title="personal message" />
+                    <CheckSymbol present={row.hasPersonalMessage} title={thankYou ? 'thank-you message' : 'personal message'} />
                   </td>
                   <td className="hidden px-4 py-3 text-center align-top md:table-cell">
-                    <CheckSymbol present={row.hasPersonalPhoto} title="invitation photo" />
+                    <CheckSymbol present={row.hasPersonalPhoto} title={thankYou ? 'thank-you photo' : 'invitation photo'} />
                   </td>
                 </tr>
               ))

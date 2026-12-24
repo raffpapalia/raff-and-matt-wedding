@@ -17,6 +17,22 @@ export default async function AdminGuestsPage({
     supabaseServer.from('phases').select('current_phase').order('created_at', { ascending: false }).limit(1),
   ]);
   const currentPhase = phaseRes.data?.[0]?.current_phase ?? 'save_the_date';
+  // Which household-specific content the indicators check: the Thank You note
+  // (message + photo) once that phase is live, otherwise the invitation's
+  // "Just for You" message and photos.
+  const isThankYou = currentPhase === 'thank_you';
+  const personalContent = (household: {
+    personal_message?: string | null;
+    personal_photo_urls?: (string | null)[] | null;
+    thank_you_message?: string | null;
+    thank_you_photo_url?: string | null;
+  }) =>
+    isThankYou
+      ? { hasMessage: !!household.thank_you_message?.trim(), photoCount: household.thank_you_photo_url ? 1 : 0 }
+      : {
+          hasMessage: !!household.personal_message?.trim(),
+          photoCount: (household.personal_photo_urls ?? []).filter(Boolean).length,
+        };
 
   const households = householdsRes.data ?? [];
   const tags = tagsRes.data ?? [];
@@ -50,8 +66,7 @@ export default async function AdminGuestsPage({
       commsSms,
       linkOpenCount: (household as any).link_open_count ?? 0,
       linkFirstOpenedAt: (household as any).link_first_opened_at ?? null,
-      thankYouPhotoUrl: (household as any).thank_you_photo_url ?? null,
-      thankYouMessage: (household as any).thank_you_message ?? null,
+      ...personalContent(household),
     };
   });
 
@@ -63,8 +78,8 @@ export default async function AdminGuestsPage({
       [...new Set(tags.filter((item) => item.household_id === household.id).map((item) => item.tag))],
     ])
   );
-  const householdMessageById = new Map(households.map((household) => [household.id, !!(household as any).personal_message?.trim()]));
-  const householdPhotoById = new Map(households.map((household) => [household.id, ((household as any).personal_photo_urls ?? []).length > 0]));
+  const householdMessageById = new Map(households.map((household) => [household.id, personalContent(household).hasMessage]));
+  const householdPhotoById = new Map(households.map((household) => [household.id, personalContent(household).photoCount > 0]));
 
   const allTags = [...new Set(tags.map((item) => item.tag))].sort((a, b) => a.localeCompare(b));
 
