@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
 import PreviewBanner from './PreviewBanner';
+import OpenTracker from './OpenTracker';
 
 const SaveTheDatePhase = dynamic(() => import('./SaveTheDatePhase'));
 const InvitationPhaseV4 = dynamic(() => import('./InvitationPhaseV4'));
@@ -30,7 +31,7 @@ async function resolvePreviewPhase(rawPreview: string | undefined): Promise<Phas
   return rawPreview as PhaseName;
 }
 
-async function getInviteData(slug: string, isPreview = false) {
+async function getInviteData(slug: string) {
   try {
     // TIER 1 — no dependencies, fire immediately
     // supabaseServer bypasses RLS for faqs — needed because that table has no anon-read policy
@@ -86,30 +87,9 @@ async function getInviteData(slug: string, isPreview = false) {
         .eq('household_id', household.id),
     ]);
 
-    // Track invite link open — skipped for admin preview requests so they don't
-    // inflate the household's view count.
-    if (!isPreview) {
-      const now = new Date().toISOString();
-      supabaseServer
-        .from('households')
-        .update({
-          link_open_count: (household.link_open_count || 0) + 1,
-          link_first_opened_at: household.link_first_opened_at || now,
-          link_last_opened_at: now,
-        })
-        .eq('id', household.id)
-        .then(({ error }) => {
-          if (error) console.error('Error updating link_open_count:', error);
-        });
-
-      // Same open, counted against the phase that's live right now, so the comms
-      // dashboard can tell who has opened *this* phase (migration 034).
-      supabaseServer
-        .rpc('record_household_phase_open', { p_household_id: household.id, p_phase: phase.current_phase })
-        .then(({ error }) => {
-          if (error) console.error('Error recording phase open:', error);
-        });
-    }
+    // Opens aren't counted here: rendering the page doesn't mean a person saw it
+    // (link checkers and message previews load it too). OpenTracker counts them
+    // from the browser instead.
 
     const { data: guests, error: guestsError } = guestsRes;
     if (guestsError) {
@@ -174,9 +154,8 @@ export default async function InvitePage({
   const { slug } = await params;
   const { preview: rawPreview } = (await searchParams) ?? {};
 
-  // Resolve preview before fetching data so we can skip tracking for admin previews.
   const previewPhase = await resolvePreviewPhase(rawPreview);
-  const data = await getInviteData(slug, previewPhase !== null);
+  const data = await getInviteData(slug);
 
   if (!data) {
     notFound();
@@ -255,7 +234,7 @@ export default async function InvitePage({
 
   return (
     <>
-      {previewPhase && <PreviewBanner phase={previewPhase} />}
+      {previewPhase ? <PreviewBanner phase={previewPhase} /> : <OpenTracker slug={household.slug} />}
       {phaseContent}
     </>
   );

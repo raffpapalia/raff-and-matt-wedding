@@ -15,6 +15,8 @@ export const LIMITS = {
   rsvp: { bucket: 'rsvp', max: 30, windowSeconds: 10 * 60 },
   // "Find my invitation": each call can send an email.
   lookup: { bucket: 'lookup', max: 5, windowSeconds: 15 * 60 },
+  // Invite page "this was opened" pings (one per device per 30 min normally).
+  inviteOpen: { bucket: 'invite-open', max: 30, windowSeconds: 10 * 60 },
   // Registry gift orders (card checkout or bank transfer).
   registryOrder: { bucket: 'registry-order', max: 10, windowSeconds: 10 * 60 },
   // Registry "who's giving" household search, typed as you go.
