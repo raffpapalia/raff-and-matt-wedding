@@ -3,7 +3,7 @@
 import React, { FormEvent, useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import PhotoUpload from '../../../components/PhotoUpload';
+import ThankYouPhotoField from '../../../components/ThankYouPhotoField';
 import PersonalPhotosField from '../../../components/PersonalPhotosField';
 import type { GiftReceived } from './page';
 
@@ -972,13 +972,16 @@ export default function EditHouseholdForm({
           )}
 
           <div className="space-y-2">
-            <PhotoUpload
+            <ThankYouPhotoField
+              key={initial?.id}
+              householdId={initial.id}
               value={thankYouPhotoUrl}
               onChange={setThankYouPhotoUrl}
-              aspectRatio={16 / 9}
-              label="Photo from the day"
             />
-            <p className={helperClass}>Optional. A photo of you with this household from the wedding day, shown on their thank you page.</p>
+            <p className={helperClass}>
+              Optional. A photo of you with this household from the wedding day, shown on their thank you page. It
+              saves straight away; you don&rsquo;t need to save the household for it.
+            </p>
           </div>
 
           <div className="space-y-2">

@@ -48,8 +48,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   try {
     // Remember the current photos so any taken out of the list can be deleted
     // from storage once the save succeeds.
-    const before = await supabaseServer.from('households').select('personal_photo_urls').eq('id', id).single();
-    const previousPhotos: string[] = before.data?.personal_photo_urls ?? [];
+    const before = await supabaseServer.from('households').select('personal_photo_urls,thank_you_photo_url').eq('id', id).single();
+    const previousPhotos: string[] = [
+      ...(before.data?.personal_photo_urls ?? []),
+      ...(before.data?.thank_you_photo_url ? [before.data.thank_you_photo_url] : []),
+    ];
 
     const upd = await supabaseServer.from('households').update({
       name,

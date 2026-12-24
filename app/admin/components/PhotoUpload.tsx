@@ -39,9 +39,13 @@ interface PhotoUploadProps {
   // When set, the crop step's Cancel becomes "Skip" and a "Stop adding photos"
   // button appears, which calls this (after closing) instead of onCropCancel.
   onCropCancelRest?: () => void;
+  // "Remove" asks once ("Delete this photo?") before calling onChange(null), for
+  // callers where removing deletes the file straight away.
+  confirmRemove?: boolean;
 }
 
-export default function PhotoUpload({ value, onChange, aspectRatio, label, uploadPathPrefix, aspectOptions, pendingFile, onPendingFileHandled, onCropCancel, compact = false, deleteOldOnReplace = true, cropCaption, onCropCancelRest }: PhotoUploadProps) {
+export default function PhotoUpload({ value, onChange, aspectRatio, label, uploadPathPrefix, aspectOptions, pendingFile, onPendingFileHandled, onCropCancel, compact = false, deleteOldOnReplace = true, cropCaption, onCropCancelRest, confirmRemove = false }: PhotoUploadProps) {
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const cropper = usePhotoCropper();
   // Click to pick a file, or drag a photo (from Photos, Finder, …) onto the box.
   const { isDragging, dropProps } = usePhotoDrop(cropper.loadFile, cropper.setError);
@@ -181,13 +185,36 @@ export default function PhotoUpload({ value, onChange, aspectRatio, label, uploa
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onChange(null)}
-            className="text-xs text-admin-ink/60 underline transition hover:opacity-80"
-          >
-            Remove
-          </button>
+          {confirmingRemove ? (
+            <p className="flex flex-wrap items-center gap-3 text-xs text-admin-ink/70">
+              Delete this photo?
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmingRemove(false);
+                  onChange(null);
+                }}
+                className="rounded-full bg-admin-persimmon px-3 py-1 font-semibold text-admin-ink transition hover:bg-admin-persimmon/90"
+              >
+                Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingRemove(false)}
+                className="underline transition hover:opacity-80"
+              >
+                Keep it
+              </button>
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => (confirmRemove ? setConfirmingRemove(true) : onChange(null))}
+              className="text-xs text-admin-ink/60 underline transition hover:opacity-80"
+            >
+              Remove
+            </button>
+          )}
         </div>
       ) : (
         <div
